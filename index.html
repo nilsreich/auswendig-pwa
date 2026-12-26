@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Auswendig">
+<title>Auswendig</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  :root {
+    --bg: #000000;
+    --fg: #E5E5E5;
+    --muted: #8C8C8C;
+    --dim: #262626;
+    --dim-hi: #383838;
+    --hair: #181818;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Liberation Serif', serif;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--fg); color-scheme: dark;
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  ::selection { background: var(--dim); color: var(--fg); }
+  button, input, textarea {
+    font: inherit; color: inherit; background: none; border: none;
+    margin: 0; padding: 0; caret-color: var(--fg);
+  }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, .w:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 4px; }
+  [hidden] { display: none !important; }
+
+  .app {
+    display: flex; flex-direction: column; height: 100dvh;
+    max-width: 40rem; margin: 0 auto; padding-top: env(safe-area-inset-top);
+  }
+  .sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; padding: 0.75rem 1.25rem; flex-shrink: 0;
+  }
+  .title-btn {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    min-width: 0; min-height: 2.75rem; font-size: 0.95rem; font-weight: 500; text-align: left;
+  }
+  .title-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title-btn svg { flex-shrink: 0; color: var(--muted); }
+
+  .seg { display: inline-flex; align-items: center; gap: 0.15rem; flex-shrink: 0; }
+  .seg button {
+    padding: 0.45rem 0.75rem; min-height: 2.25rem; border-radius: 8px;
+    font-size: 0.85rem; color: var(--muted);
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
+  .seg button[aria-pressed="true"] { background: var(--dim); color: var(--fg); }
+
+  .reader {
+    flex: 1; display: flex; flex-direction: column; overflow-y: auto;
+    padding: 1.5rem 1.25rem 2.75rem;
+    scrollbar-color: var(--dim) var(--bg); scrollbar-width: thin;
+  }
+  .poem {
+    font-family: var(--serif); font-size: clamp(1.06rem, 4.15vw, 1.34rem);
+    line-height: 1.95; letter-spacing: 0.004em;
+    width: 100%; max-width: 35rem; margin: 0 auto;
+  }
+  .reader.stanza-view .poem { margin: auto; }
+  .stanza + .stanza { margin-top: 2.15rem; }
+  .line {
+    min-height: 1.95em; white-space: pre-wrap; word-break: break-word;
+    padding-left: 1.2em; text-indent: -1.2em;
+  }
+
+  .w {
+    display: inline; cursor: pointer; padding: 0.24em 0.06em; margin: -0.24em -0.06em;
+    border-radius: 3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .h {
+    color: transparent;
+    background-image: linear-gradient(var(--dim), var(--dim));
+    background-size: 100% 2px; background-position: 0 86%; background-repeat: no-repeat;
+    transition: color 120ms ease-out;
+  }
+  .w.open .h { color: var(--fg); background-size: 100% 1px; background-position: 0 94%; }
+  .peeking .h { color: var(--fg); background-image: none; }
+
+  .empty {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 1.25rem; color: var(--muted); text-align: center;
+  }
+
+  .dock {
+    position: relative; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 0.625rem;
+    padding: 0.625rem 1.25rem max(0.875rem, env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .dock::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -1.5rem; height: 1.5rem;
+    background: linear-gradient(transparent, var(--bg)); pointer-events: none;
+  }
+  .stanza-nav { display: flex; align-items: center; justify-content: center; gap: 1.5rem; }
+  .stanza-nav button {
+    width: 2.75rem; height: 2.5rem; border-radius: 8px;
+    font-size: 1.45rem; line-height: 1; color: var(--fg);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background-color 120ms ease-out;
+  }
+  .stanza-nav button:active:not(:disabled) { background: var(--dim); }
+  .stanza-nav button:disabled { color: var(--dim); cursor: default; }
+  .stanza-count {
+    font-size: 0.85rem; color: var(--muted);
+    font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: center;
+  }
+
+  .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.375rem; }
+  .stages button {
+    height: 2.75rem; border-radius: 8px; font-size: 0.95rem;
+    font-variant-numeric: tabular-nums; color: var(--muted);
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
+  .stages button[aria-checked="true"] { background: var(--dim); color: var(--fg); font-weight: 500; }
+
+  .peek-btn, .full-btn {
+    width: 100%; height: 3rem; border-radius: 10px;
+    background: var(--dim); color: var(--fg); font-size: 0.95rem; letter-spacing: 0.01em;
+  }
+  .peek-btn {
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+    transition: background-color 100ms ease-out, transform 100ms ease-out;
+  }
+  .peek-btn.active { background: var(--dim-hi); transform: scale(0.992); }
+
+  .sheet-title { font-size: 0.95rem; font-weight: 500; }
+  .text-btn { min-height: 2.5rem; padding: 0.45rem 0.8rem; border-radius: 8px; font-size: 0.9rem; color: var(--muted); }
+  .text-btn.primary { background: var(--dim); color: var(--fg); }
+  .text-btn:disabled { opacity: 0.35; cursor: default; }
+  .bar > .text-btn:first-child { padding-left: 0; }
+  .bar > .text-btn:last-child:not(.primary), .text-row .text-btn { padding-right: 0; }
+
+  .text-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0.25rem 1.25rem 1.5rem; }
+  .text-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid var(--hair); }
+  .text-pick {
+    flex: 1; min-width: 0; padding: 1rem 0; text-align: left; font-size: 1rem;
+    color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .text-pick.current { color: var(--fg); font-weight: 500; }
+  .sheet-foot { padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom)); flex-shrink: 0; }
+
+  .editor {
+    flex: 1; display: flex; flex-direction: column; gap: 1rem;
+    padding: 0.25rem 1.25rem max(1rem, env(safe-area-inset-bottom)); min-height: 0;
+  }
+  .title-in {
+    width: 100%; padding: 0.75rem 0; font-size: 1.15rem; outline: none;
+    border-bottom: 1px solid var(--dim); transition: border-color 120ms ease-out;
+  }
+  .title-in:focus { border-bottom-color: var(--muted); }
+  .body-in {
+    flex: 1; width: 100%; resize: none; outline: none; padding: 0.5rem 0;
+    font-family: var(--serif); font-size: 1.08rem; line-height: 1.8;
+  }
+  .title-in::placeholder, .body-in::placeholder { color: var(--muted); }
+  .delete-btn { align-self: flex-start; padding: 0.65rem 0; font-size: 0.875rem; color: var(--muted); }
+  .delete-btn.confirm { color: var(--fg); }
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="view-read" class="sheet">
+    <header class="bar">
+      <button type="button" class="title-btn" id="btn-open-list" aria-label="Texte verwalten">
+        <span id="active-title">Auswendig</span>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div class="seg" id="mode-seg" role="group" aria-label="Ansichtsmodus">
+        <button type="button" id="mode-all" aria-pressed="true">Alles</button>
+        <button type="button" id="mode-stanza" aria-pressed="false">Strophe</button>
+      </div>
+    </header>
+    <main class="reader" id="reader">
+      <article class="poem" id="poem" aria-live="polite"></article>
+      <div class="empty" id="empty" hidden>
+        <p>Kein Text gespeichert.</p>
+        <button type="button" class="text-btn primary" id="btn-empty-new">Neuer Text</button>
+      </div>
+    </main>
+    <footer class="dock" id="dock">
+      <div class="stanza-nav" id="stanza-nav" hidden>
+        <button type="button" id="btn-prev" aria-label="Vorherige Strophe">&#8249;</button>
+        <span class="stanza-count" id="stanza-count">1 / 1</span>
+        <button type="button" id="btn-next" aria-label="Nächste Strophe">&#8250;</button>
+      </div>
+      <div class="stages" id="stages" role="radiogroup" aria-label="Ausblend-Stufe"></div>
+      <button type="button" class="peek-btn" id="btn-peek">Spicken</button>
+    </footer>
+  </section>
+
+  <section id="view-list" class="sheet" hidden>
+    <header class="bar">
+      <span class="sheet-title">Texte</span>
+      <button type="button" class="text-btn" id="btn-close-list">Schließen</button>
+    </header>
+    <ul class="text-list" id="text-list"></ul>
+    <div class="sheet-foot"><button type="button" class="full-btn" id="btn-new">Neuer Text</button></div>
+  </section>
+
+  <section id="view-edit" class="sheet" hidden>
+    <header class="bar">
+      <button type="button" class="text-btn" id="btn-cancel-edit">Abbrechen</button>
+      <button type="button" class="text-btn primary" id="btn-save">Speichern</button>
+    </header>
+    <form class="editor" id="edit-form">
+      <input type="text" class="title-in" id="in-title" placeholder="Titel" autocomplete="off">
+      <textarea class="body-in" id="in-body" placeholder="Gedicht oder Rede eingeben&#10;&#10;Leerzeilen trennen Strophen."></textarea>
+      <button type="button" class="delete-btn" id="btn-delete" hidden>Text löschen</button>
+    </form>
+  </section>
+</div>
+
+<script>
+(() => {
+  const KEY = 'auswendig_v1';
+  const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+  const STAGE_LABELS = ['Stufe 0: Volltext', 'Stufe 1: Jedes 2. Wort Anfangsbuchstabe', 'Stufe 2: Alle Wörter Anfangsbuchstabe', 'Stufe 3: Nur erstes Wort pro Zeile', 'Stufe 4: Alle Wörter ausgeblendet'];
+  const SAMPLE = {
+    id: 'sample-panther', title: 'Der Panther',
+    body: [
+      'Sein Blick ist vom Vorübergehn der Stäbe\nso müd geworden, dass er nichts mehr hält.\nIhm ist, als ob es tausend Stäbe gäbe\nund hinter tausend Stäben keine Welt.',
+      'Der weiche Gang geschmeidig starker Schritte,\nder sich im allerkleinsten Kreise dreht,\nist wie ein Tanz von Kraft um eine Mitte,\nin der betäubt ein großer Wille steht.',
+      'Nur manchmal schiebt der Vorhang der Pupille\nsich lautlos auf –. Dann geht ein Bild hinein,\ngeht durch der Glieder angespannte Stille –\nund hört im Herzen auf zu sein.'
+    ].join('\n\n')
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    read: $('view-read'), list: $('view-list'), edit: $('view-edit'), title: $('active-title'),
+    reader: $('reader'), poem: $('poem'), empty: $('empty'), dock: $('dock'), modeSeg: $('mode-seg'),
+    modeAll: $('mode-all'), modeStanza: $('mode-stanza'), stanzaNav: $('stanza-nav'),
+    prev: $('btn-prev'), next: $('btn-next'), count: $('stanza-count'), stages: $('stages'),
+    peek: $('btn-peek'), textList: $('text-list'), closeList: $('btn-close-list'),
+    inTitle: $('in-title'), inBody: $('in-body'), save: $('btn-save'), del: $('btn-delete')
+  };
+
+  let state = load(), view = 'read', editingId = null, confirmDelete = false;
+  const revealed = new Set();
+
+  function load() {
+    const fallback = { texts: [SAMPLE], activeId: SAMPLE.id, mode: 'all', stage: 0, stanza: 0 };
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw === null) { localStorage.setItem(KEY, JSON.stringify(fallback)); return fallback; }
+      const p = JSON.parse(raw);
+      const texts = Array.isArray(p.texts) ? p.texts.filter((t) => t && typeof t.body === 'string') : [];
+      return {
+        texts,
+        activeId: texts.some((t) => t.id === p.activeId) ? p.activeId : (texts[0]?.id ?? null),
+        mode: p.mode === 'stanza' ? 'stanza' : 'all',
+        stage: Number.isInteger(p.stage) && p.stage >= 0 && p.stage <= 4 ? p.stage : 0,
+        stanza: Number.isInteger(p.stanza) && p.stanza >= 0 ? p.stanza : 0
+      };
+    } catch { return fallback; }
+  }
+
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+  const activeText = () => state.texts.find((t) => t.id === state.activeId) || null;
+  const splitStanzas = (body) => {
+    const clean = body.replace(/\r\n?/g, '\n').trim();
+    return clean ? clean.split(/\n[ \t]*\n+/) : [];
+  };
+  const maskKind = (stage, wIdx) => (
+    stage === 0 ? 'show' : stage === 1 ? (wIdx % 2 === 1 ? 'init' : 'show') :
+    stage === 2 ? 'init' : stage === 3 ? (wIdx === 0 ? 'show' : 'hide') : 'hide'
+  );
+
+  function renderLine(text, sIdx, lIdx) {
+    const div = document.createElement('div');
+    div.className = 'line';
+    WORD_RE.lastIndex = 0;
+    let cursor = 0, wIdx = 0, m;
+    while ((m = WORD_RE.exec(text)) !== null) {
+      if (m.index > cursor) div.append(text.slice(cursor, m.index));
+      const word = m[0], chars = Array.from(word), mode = maskKind(state.stage, wIdx);
+      if (mode === 'show' || (mode === 'init' && chars.length <= 1)) {
+        div.append(word);
+      } else {
+        const key = `${sIdx}:${lIdx}:${wIdx}`, open = revealed.has(key);
+        const span = document.createElement('span');
+        span.className = open ? 'w open' : 'w';
+        span.dataset.k = key;
+        span.setAttribute('role', 'button');
+        span.setAttribute('tabindex', '0');
+        span.setAttribute('aria-pressed', String(open));
+        const h = document.createElement('span');
+        h.className = 'h';
+        if (mode === 'init') { span.append(chars[0]); h.textContent = chars.slice(1).join(''); }
+        else h.textContent = word;
+        span.append(h);
+        div.append(span);
+      }
+      cursor = m.index + word.length;
+      wIdx++;
+    }
+    if (cursor < text.length) div.append(text.slice(cursor));
+    return div;
+  }
+
+  function renderRead() {
+    const item = activeText();
+    el.title.textContent = item ? item.title : 'Texte';
+    el.modeSeg.hidden = !item;
+    el.modeAll.setAttribute('aria-pressed', String(state.mode === 'all'));
+    el.modeStanza.setAttribute('aria-pressed', String(state.mode === 'stanza'));
+    for (const b of el.stages.children) b.setAttribute('aria-checked', String(Number(b.dataset.s) === state.stage));
+
+    el.poem.hidden = el.dock.hidden = !item;
+    el.empty.hidden = Boolean(item);
+    if (!item) { el.reader.classList.remove('stanza-view'); return; }
+
+    const stanzas = splitStanzas(item.body);
+    if (state.stanza >= stanzas.length) state.stanza = Math.max(0, stanzas.length - 1);
+    const isStanza = state.mode === 'stanza';
+    el.reader.classList.toggle('stanza-view', isStanza);
+    el.stanzaNav.hidden = !isStanza;
+    if (isStanza) {
+      el.count.textContent = `${stanzas.length ? state.stanza + 1 : 0} / ${stanzas.length}`;
+      el.prev.disabled = state.stanza <= 0;
+      el.next.disabled = state.stanza >= stanzas.length - 1;
+    }
+
+    const frag = document.createDocumentFragment();
+    const indices = isStanza ? (stanzas.length ? [state.stanza] : []) : stanzas.map((_, i) => i);
+    for (const sIdx of indices) {
+      const block = document.createElement('div');
+      block.className = 'stanza';
+      stanzas[sIdx].split('\n').forEach((line, lIdx) => block.append(renderLine(line, sIdx, lIdx)));
+      frag.append(block);
+    }
+    el.poem.replaceChildren(frag);
+  }
+
+  function renderList() {
+    el.closeList.hidden = state.texts.length === 0;
+    const frag = document.createDocumentFragment();
+    if (!state.texts.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'Noch keine Texte.';
+      frag.append(li);
+    }
+    for (const item of state.texts) {
+      const li = document.createElement('li');
+      li.className = 'text-row';
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = item.id === state.activeId ? 'text-pick current' : 'text-pick';
+      pick.textContent = item.title;
+      pick.addEventListener('click', () => {
+        state.activeId = item.id; state.stanza = 0; revealed.clear(); persist(); showView('read');
+      });
+      const edit = document.createElement('button');
+      edit.type = 'button'; edit.className = 'text-btn'; edit.textContent = 'Bearbeiten';
+      edit.addEventListener('click', () => openEditor(item));
+      li.append(pick, edit);
+      frag.append(li);
+    }
+    el.textList.replaceChildren(frag);
+  }
+
+  function openEditor(item) {
+    editingId = item ? item.id : null;
+    confirmDelete = false;
+    el.inTitle.value = item ? item.title : '';
+    el.inBody.value = item ? item.body : '';
+    el.del.hidden = !item;
+    el.del.textContent = 'Text löschen';
+    el.del.classList.remove('confirm');
+    el.save.disabled = !el.inBody.value.trim();
+    showView('edit');
+    (item ? el.inBody : el.inTitle).focus();
+  }
+
+  function showView(next) {
+    view = next;
+    el.read.hidden = next !== 'read';
+    el.list.hidden = next !== 'list';
+    el.edit.hidden = next !== 'edit';
+    if (next === 'read') renderRead();
+    if (next === 'list') renderList();
+  }
+
+  function toggleWord(target) {
+    const w = target.closest('.w');
+    if (!w) return;
+    const key = w.dataset.k, open = !revealed.has(key);
+    open ? revealed.add(key) : revealed.delete(key);
+    w.classList.toggle('open', open);
+    w.setAttribute('aria-pressed', String(open));
+  }
+
+  const setPeek = (on) => {
+    el.reader.classList.toggle('peeking', on);
+    el.peek.classList.toggle('active', on);
+  };
+  const setMode = (mode) => {
+    if (state.mode === mode) return;
+    state.mode = mode; persist(); renderRead(); el.reader.scrollTop = 0;
+  };
+  const stepStanza = (delta) => {
+    const item = activeText();
+    if (!item) return;
+    const next = state.stanza + delta;
+    if (next < 0 || next >= splitStanzas(item.body).length) return;
+    state.stanza = next; persist(); renderRead(); el.reader.scrollTop = 0;
+  };
+
+  for (let s = 0; s <= 4; s++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.s = String(s); b.textContent = String(s);
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', STAGE_LABELS[s]);
+    b.addEventListener('click', () => {
+      if (state.stage === s) return;
+      state.stage = s; revealed.clear(); persist(); renderRead();
+    });
+    el.stages.append(b);
+  }
+
+  el.poem.addEventListener('click', (e) => toggleWord(e.target));
+  el.poem.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleWord(e.target); }
+  });
+  el.modeAll.addEventListener('click', () => setMode('all'));
+  el.modeStanza.addEventListener('click', () => setMode('stanza'));
+  el.prev.addEventListener('click', () => stepStanza(-1));
+  el.next.addEventListener('click', () => stepStanza(1));
+
+  el.peek.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { el.peek.setPointerCapture(e.pointerId); } catch {}
+    setPeek(true);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach((ev) => el.peek.addEventListener(ev, () => setPeek(false)));
+  el.peek.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.peek.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); setPeek(true); } });
+  el.peek.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') setPeek(false); });
+  window.addEventListener('blur', () => setPeek(false));
+
+  $('btn-open-list').addEventListener('click', () => showView('list'));
+  el.closeList.addEventListener('click', () => showView('read'));
+  $('btn-new').addEventListener('click', () => openEditor(null));
+  $('btn-empty-new').addEventListener('click', () => openEditor(null));
+  $('btn-cancel-edit').addEventListener('click', () => showView(state.texts.length ? 'list' : 'read'));
+  el.inTitle.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.inBody.focus(); } });
+  el.inBody.addEventListener('input', () => { el.save.disabled = !el.inBody.value.trim(); });
+
+  el.save.addEventListener('click', () => {
+    const body = el.inBody.value.replace(/\r\n?/g, '\n').trim();
+    if (!body) return;
+    const firstLine = body.split('\n').find((l) => l.trim()) || 'Ohne Titel';
+    const title = el.inTitle.value.trim() || firstLine.slice(0, 36);
+    if (editingId) {
+      const target = state.texts.find((t) => t.id === editingId);
+      if (target) { target.title = title; target.body = body; }
+      state.activeId = editingId;
+    } else {
+      const id = 't-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      state.texts.unshift({ id, title, body });
+      state.activeId = id; state.stanza = 0;
+    }
+    revealed.clear(); persist(); showView('read');
+  });
+
+  el.del.addEventListener('click', () => {
+    if (!confirmDelete) {
+      confirmDelete = true; el.del.textContent = 'Wirklich löschen?'; el.del.classList.add('confirm'); return;
+    }
+    state.texts = state.texts.filter((t) => t.id !== editingId);
+    if (state.activeId === editingId) { state.activeId = state.texts[0]?.id ?? null; state.stanza = 0; }
+    revealed.clear(); persist(); showView(state.texts.length ? 'list' : 'read');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (view === 'edit') showView(state.texts.length ? 'list' : 'read');
+      else if (view === 'list' && state.texts.length) showView('read');
+    } else if (view === 'read' && state.mode === 'stanza') {
+      if (e.key === 'ArrowLeft') stepStanza(-1);
+      if (e.key === 'ArrowRight') stepStanza(1);
+    }
+  });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  renderRead();
+})();
+</script>
+</body>
+</html>
