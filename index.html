@@ -12,118 +12,172 @@
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <style>
-  :root {
-    --bg: #000000; --fg: #E5E5E5; --muted: #8C8C8C; --line: #595959;
-    --dim: #262626; --dim-hi: #383838; --ring: #3D3D3D; --dis: #4A4A4A; --hair: #181818;
-    --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Liberation Serif', serif;
-    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  }
-  *, *::before, *::after { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg); color-scheme: dark; font-family: var(--sans); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-  ::selection { background: var(--dim); color: var(--fg); }
-  button, input, textarea { font: inherit; color: inherit; background: none; border: none; margin: 0; padding: 0; caret-color: var(--fg); }
-  button { cursor: pointer; touch-action: manipulation; }
-  button:focus-visible, .w:focus-visible, .skip:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 4px; }
-  [hidden] { display: none !important; }
-  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .skip { position: fixed; top: -4rem; left: 1rem; z-index: 20; padding: 0.65rem 1rem; border-radius: 8px; background: var(--dim); color: var(--fg); text-decoration: none; font-size: 0.9rem; }
-  .skip:focus { top: 0.75rem; }
-  .app { display: flex; flex-direction: column; height: 100dvh; max-width: 38rem; margin: 0 auto; padding-top: env(safe-area-inset-top); }
-  .sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 1.25rem; flex-shrink: 0; }
-  .title-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; min-height: 2.75rem; font-size: 0.95rem; font-weight: 500; text-align: left; }
-  .title-btn span, .text-name, .text-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .title-btn svg { flex-shrink: 0; color: var(--muted); }
-  .seg { display: inline-flex; align-items: center; gap: 0.2rem; flex-shrink: 0; }
-  .seg button { padding: 0 0.8rem; min-height: 2.75rem; min-width: 2.75rem; border-radius: 8px; font-size: 0.85rem; color: var(--muted); transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; }
-  .seg button[aria-pressed="true"], .stages button[aria-checked="true"], .text-btn.primary { background: var(--dim); color: var(--fg); box-shadow: inset 0 0 0 1px var(--ring); }
-  .reader { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 1.25rem 1.25rem 2.75rem; scrollbar-color: var(--dim) var(--bg); scrollbar-width: thin; }
-  .poem { font-family: var(--serif); font-size: clamp(1.06rem, 4.15vw, 1.32rem); line-height: 1.95; letter-spacing: 0.004em; width: 100%; }
-  .poem.masked { word-spacing: 0.12em; }
-  .reader.stanza-view .poem { margin: auto 0; }
-  .poem-head { margin-bottom: 1.75rem; font-family: var(--sans); }
-  .poem-head h1 { margin: 0; font-family: var(--serif); font-size: 1.15rem; font-weight: 400; color: var(--fg); line-height: 1.4; }
-  .poem-head p { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--muted); }
-  .poem-head .poem-bg { margin-top: 0.65rem; font-size: 0.84rem; line-height: 1.55; color: var(--muted); }
-  .stanza + .stanza { margin-top: 2.15rem; }
-  .line { min-height: 1.95em; white-space: pre-wrap; word-break: break-word; }
-  .stanza:has(.line + .line) .line { padding-left: 0.9em; text-indent: -0.9em; }
-  .w { display: inline; cursor: pointer; padding: 0.42em 0.14em; margin: -0.42em -0.14em; border-radius: 3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .h { color: transparent; background-image: linear-gradient(var(--line), var(--line)); background-size: 100% 2px; background-position: 0 86%; background-repeat: no-repeat; transition: color 120ms ease-out; }
-  .w.open { text-decoration: underline dotted var(--line); text-underline-offset: 4px; }
-  .w.open .h, .peeking .h { color: var(--fg); background-image: none; }
-  .peeking .w.open { text-decoration: none; }
-  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; color: var(--muted); text-align: center; padding: 2rem 1rem; }
-  .empty p { margin: 0; }
-  .empty-actions, .confirm-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
-  .empty-actions { justify-content: center; }
-  .dock, .sheet-foot { position: relative; flex-shrink: 0; background: var(--bg); }
-  .dock { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.45rem 1.25rem max(0.875rem, env(safe-area-inset-bottom)); }
-  .dock::before, .sheet-foot::before { content: ""; position: absolute; left: 0; right: 0; top: -1.5rem; height: 1.5rem; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
-  .stanza-nav { display: flex; align-items: center; justify-content: center; gap: 1.5rem; }
-  .stanza-nav button { width: 2.75rem; height: 2.75rem; border-radius: 8px; font-size: 1.45rem; line-height: 1; color: var(--fg); display: inline-flex; align-items: center; justify-content: center; transition: background-color 120ms ease-out; }
-  .stanza-nav button:active:not(:disabled) { background: var(--dim); }
-  .stanza-nav button:disabled { color: var(--dis); cursor: default; }
-  .stanza-count { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: center; }
-  .stage-cap { text-align: center; font-size: 0.78rem; color: var(--muted); min-height: 1.15em; }
-  .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.375rem; }
-  .stages button { height: 2.75rem; border-radius: 8px; font-size: 0.95rem; font-variant-numeric: tabular-nums; color: var(--muted); transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; }
-  .stages button[aria-checked="true"] { font-weight: 500; }
-  .peek-btn, .full-btn { width: 100%; height: 3rem; border-radius: 10px; background: var(--dim); color: var(--fg); font-size: 0.95rem; letter-spacing: 0.01em; box-shadow: inset 0 0 0 1px var(--ring); }
-  .peek-btn { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; transition: background-color 100ms ease-out, transform 100ms ease-out, color 100ms ease-out; }
-  .peek-btn.active { background: var(--dim-hi); transform: scale(0.992); }
-  .peek-btn:disabled { background: var(--hair); color: var(--muted); box-shadow: none; cursor: default; }
-  .sheet-title { margin: 0; font-size: 0.95rem; font-weight: 500; }
-  .sheet-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 0.45rem; }
-  .text-btn { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.85rem; border-radius: 8px; font-size: 0.9rem; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
-  .text-btn.danger { color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
-  .bar > .text-btn:first-child { padding-left: 0; justify-content: flex-start; }
-  .bar > .text-btn:last-child:not(.primary) { padding-right: 0; justify-content: flex-end; }
-  .icon-btn { width: 2.75rem; height: 2.75rem; border-radius: 8px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-right: -0.5rem; }
-  .search-wrap { padding: 0 1.25rem 0.5rem; flex-shrink: 0; }
-  .line-in { width: 100%; padding: 0.65rem 0; font-size: 0.95rem; outline: none; border-bottom: 1px solid var(--dim); transition: border-color 120ms ease-out; }
-  .line-in:focus, .body-in:focus { border-bottom-color: var(--muted); }
-  .line-in::placeholder, .body-in::placeholder { color: var(--muted); }
-  .text-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0 1.25rem 1.75rem; scrollbar-color: var(--dim) var(--bg); scrollbar-width: thin; }
-  .text-list:has(.empty) { display: flex; flex-direction: column; }
-  .group-hd { padding: 1.15rem 0 0.35rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-  .group-hd:first-child { padding-top: 0.45rem; }
-  .text-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--hair); }
-  .text-pick { flex: 1; min-width: 0; padding: 0.8rem 0; text-align: left; display: flex; flex-direction: column; gap: 0.18rem; }
-  .text-name { font-size: 0.98rem; color: var(--muted); }
-  .text-pick.current .text-name { color: var(--fg); font-weight: 500; }
-  .text-meta { font-size: 0.78rem; color: var(--muted); }
-  .sheet-foot { padding: 0.65rem 1.25rem max(1rem, env(safe-area-inset-bottom)); }
-  .editor { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; padding: 0.25rem 1.25rem max(1rem, env(safe-area-inset-bottom)); min-height: 0; }
-  .title-in { font-size: 1.12rem; }
-  .meta-in { font-size: 0.88rem; color: var(--muted); border-bottom-color: var(--hair); }
-  .body-in { flex: 1; width: 100%; resize: none; outline: none; padding: 0.5rem 0; font-family: var(--serif); font-size: 1.08rem; line-height: 1.8; border-bottom: 1px solid var(--hair); transition: border-color 120ms ease-out; }
-  .edit-notice { font-size: 0.82rem; color: var(--fg); }
-  .delete-btn { align-self: flex-start; min-height: 2.75rem; font-size: 0.88rem; color: var(--muted); }
-  .toast { position: fixed; left: 50%; bottom: max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.5rem 0.35rem 1rem; border-radius: 10px; background: var(--dim); color: var(--fg); box-shadow: inset 0 0 0 1px var(--ring); font-size: 0.88rem; max-width: calc(100vw - 2rem); }
-  .toast button { min-height: 2.75rem; padding: 0 0.75rem; border-radius: 8px; color: var(--fg); font-weight: 500; }
-  @media (hover: hover) {
-    .text-btn:hover, .icon-btn:hover, .delete-btn:hover, .seg button:hover, .stages button:hover { color: var(--fg); }
-    .text-row:hover { background: #101010; }
-    .peek-btn:not(:disabled):hover, .full-btn:hover, .text-btn.primary:hover { background: var(--dim-hi); }
-    .w:hover .h { background-image: linear-gradient(var(--muted), var(--muted)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; }
-    .peek-btn.active { transform: none; }
-  }
+:root { --bg: #000000; --fg: #E5E5E5; --fg-soft: #A6A6A6; --muted: #8C8C8C; --line: #595959; --dim: #262626; --dim-hi: #383838; --ring: #3D3D3D; --dis: #4A4A4A; --hair: #181818; --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Liberation Serif', serif; --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg); color-scheme: dark; font-family: var(--sans); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+::selection { background: var(--dim); color: var(--fg); }
+button, input, textarea { font: inherit; color: inherit; background: none; border: none; margin: 0; padding: 0; caret-color: var(--fg); }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, summary:focus-visible, .w:focus-visible, .skip:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 4px; }
+[hidden] { display: none !important; }
+.desktop-only { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: fixed; top: -4rem; left: 1rem; z-index: 20; padding: 0.65rem 1rem; border-radius: 8px; background: var(--dim); color: var(--fg); text-decoration: none; font-size: 0.9rem; }
+.skip:focus { top: 0.75rem; }
+.app { display: flex; flex-direction: column; height: 100dvh; max-width: 38rem; margin: 0 auto; padding-top: env(safe-area-inset-top); }
+.sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 1.25rem; flex-shrink: 0; }
+.bar-left { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.title-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; min-height: 2.75rem; font-size: 0.95rem; font-weight: 500; text-align: left; }
+.title-btn span, .text-name, .text-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-btn svg { flex-shrink: 0; color: var(--muted); }
+.seg { display: inline-flex; align-items: center; gap: 0.2rem; flex-shrink: 0; }
+.seg button { padding: 0 0.8rem; min-height: 2.75rem; min-width: 2.75rem; border-radius: 8px; font-size: 0.85rem; color: var(--muted); transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; }
+.seg button[aria-pressed="true"],
+.stages button[aria-checked="true"],
+.filters button[aria-pressed="true"],
+.text-btn.primary { background: var(--dim); color: var(--fg); box-shadow: inset 0 0 0 1px var(--ring); }
+.reader { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 1.15rem 1.25rem 2.75rem; scrollbar-color: var(--dim) var(--bg); scrollbar-width: thin; }
+.poem { font-family: var(--serif); font-size: clamp(1.06rem, 4.15vw, 1.32rem); line-height: 1.95; letter-spacing: 0.004em; width: 100%; }
+.poem.masked { word-spacing: 0.12em; }
+.reader.stanza-view .poem { margin: auto 0; }
+.poem-head { margin-bottom: 1.75rem; font-family: var(--sans); }
+.poem-head h1 { margin: 0; font-family: var(--serif); font-size: 1.22rem; font-weight: 400; color: var(--fg); line-height: 1.38; }
+.poem-meta { margin: 0.22rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.poem-pitch { margin-top: 0.65rem; }
+.poem-pitch summary { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; margin: -0.45rem 0; font-size: 0.82rem; color: var(--muted); cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
+.poem-pitch summary::-webkit-details-marker { display: none; }
+.poem-pitch summary::after { content: "▾"; font-size: 0.72rem; transition: transform 120ms ease-out; }
+.poem-pitch:not([open]) summary::after { transform: rotate(-90deg); }
+.poem-bg { margin: 0.35rem 0 0; font-size: 0.88rem; line-height: 1.62; color: var(--fg-soft); }
+.stanza + .stanza { margin-top: 2.15rem; }
+.line { min-height: 1.95em; white-space: pre-wrap; word-break: break-word; }
+.stanza:has(.line + .line) .line { padding-left: 0.9em; text-indent: -0.9em; }
+.w { display: inline; cursor: pointer; padding: 0.42em 0.14em; margin: -0.42em -0.14em; border-radius: 3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.h { color: transparent; background-image: linear-gradient(var(--line), var(--line)); background-size: 100% 2px; background-position: 0 86%; background-repeat: no-repeat; transition: color 120ms ease-out; }
+.w.open { text-decoration: underline dotted var(--line); text-underline-offset: 4px; }
+.w.open .h, .peeking .h { color: var(--fg); background-image: none; }
+.peeking .w.open { text-decoration: none; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; color: var(--muted); text-align: center; padding: 2rem 1rem; }
+.empty p { margin: 0; }
+.empty-actions, .confirm-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+.empty-actions { justify-content: center; }
+.dock, .sheet-foot { position: relative; flex-shrink: 0; background: var(--bg); }
+.dock { padding: 0.45rem 1.25rem max(0.875rem, env(safe-area-inset-bottom)); }
+.dock-inner { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.dock-row { display: flex; flex-direction: column; gap: 0.5rem; }
+.dock::before, .sheet-foot::before { content: ""; position: absolute; left: 0; right: 0; top: -1.5rem; height: 1.5rem; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.stanza-nav { display: flex; align-items: center; justify-content: center; gap: 1.5rem; }
+.stanza-nav button { width: 2.75rem; height: 2.75rem; border-radius: 8px; font-size: 1.45rem; line-height: 1; color: var(--fg); display: inline-flex; align-items: center; justify-content: center; transition: background-color 120ms ease-out; }
+.stanza-nav button:active:not(:disabled) { background: var(--dim); }
+.stanza-nav button:disabled { color: var(--dis); cursor: default; }
+.stanza-count { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: center; }
+.stage-cap { text-align: center; font-size: 0.78rem; color: var(--muted); min-height: 1.15em; }
+.stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.375rem; }
+.stages button { height: 2.75rem; border-radius: 8px; font-size: 0.95rem; font-variant-numeric: tabular-nums; color: var(--muted); transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; }
+.stages button[aria-checked="true"] { font-weight: 500; }
+.peek-btn, .full-btn { width: 100%; height: 3rem; border-radius: 10px; background: var(--dim); color: var(--fg); font-size: 0.95rem; letter-spacing: 0.01em; box-shadow: inset 0 0 0 1px var(--ring); }
+.peek-btn { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; transition: background-color 100ms ease-out, transform 100ms ease-out, color 100ms ease-out; }
+.peek-btn.active { background: var(--dim-hi); transform: scale(0.992); }
+.peek-btn:disabled { background: var(--hair); color: var(--muted); box-shadow: none; cursor: default; }
+.sheet-title { margin: 0; font-size: 0.95rem; font-weight: 500; }
+.sheet-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 0.45rem; }
+.text-btn { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.85rem; border-radius: 8px; font-size: 0.9rem; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.text-btn.danger { color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.bar > .text-btn:first-child { padding-left: 0; justify-content: flex-start; }
+.bar > .text-btn:last-child:not(.primary) { padding-right: 0; justify-content: flex-end; }
+.icon-btn { width: 2.75rem; height: 2.75rem; border-radius: 8px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.text-row .icon-btn { margin-right: -0.5rem; }
+.bar-left .icon-btn { margin-left: -0.55rem; }
+.lead { margin: 0 1.25rem 0.65rem; font-size: 0.82rem; line-height: 1.5; color: var(--muted); flex-shrink: 0; text-wrap: pretty; }
+.search-wrap { padding: 0 1.25rem 0.35rem; flex-shrink: 0; }
+.line-in { width: 100%; padding: 0.65rem 0; font-size: 0.95rem; outline: none; border-bottom: 1px solid var(--dim); transition: border-color 120ms ease-out; }
+.line-in:focus, .body-in:focus { border-bottom-color: var(--muted); }
+.line-in::placeholder, .body-in::placeholder { color: var(--muted); }
+.filters { display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0.25rem 1.25rem 0.45rem; flex-shrink: 0; }
+.filters button { flex-shrink: 0; min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.52rem; border-radius: 8px; font-size: 0.8rem; color: var(--muted); transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; }
+.text-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0 1.25rem 1.75rem; scrollbar-color: var(--dim) var(--bg); scrollbar-width: thin; }
+.text-list:has(.empty) { display: flex; flex-direction: column; }
+.group-hd { padding: 1.1rem 0 0.35rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.group-hd:first-child { padding-top: 0.45rem; }
+.text-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--hair); }
+.text-pick { flex: 1; min-width: 0; padding: 0.8rem 0; text-align: left; display: flex; flex-direction: column; gap: 0.16rem; }
+.text-name { font-size: 0.96rem; color: var(--muted); }
+.text-pick.current .text-name { color: var(--fg); font-weight: 500; }
+.text-meta { font-size: 0.78rem; color: var(--muted); }
+.text-hook { font-size: 0.78rem; line-height: 1.4; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.12rem; }
+.sheet-foot { padding: 0.65rem 1.25rem max(1rem, env(safe-area-inset-bottom)); }
+.editor { flex: 1; display: flex; flex-direction: column; gap: 0.7rem; padding: 0.25rem 1.25rem max(1rem, env(safe-area-inset-bottom)); min-height: 0; }
+.title-in { font-size: 1.12rem; }
+.meta-in { font-size: 0.88rem; color: var(--muted); border-bottom-color: var(--hair); }
+.body-in { flex: 1; width: 100%; resize: none; outline: none; padding: 0.5rem 0; font-family: var(--serif); font-size: 1.08rem; line-height: 1.8; border-bottom: 1px solid var(--hair); transition: border-color 120ms ease-out; }
+.edit-notice { font-size: 0.82rem; color: var(--fg); }
+.delete-btn { align-self: flex-start; min-height: 2.75rem; font-size: 0.88rem; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.5rem 0.35rem 1rem; border-radius: 10px; background: var(--dim); color: var(--fg); box-shadow: inset 0 0 0 1px var(--ring); font-size: 0.88rem; max-width: calc(100vw - 2rem); }
+.toast button { min-height: 2.75rem; padding: 0 0.75rem; border-radius: 8px; color: var(--fg); font-weight: 500; }
+@media (min-width: 768px) {
+  .dock-row { display: grid; grid-template-columns: minmax(0, 1fr) 11.25rem; gap: 0.65rem; align-items: center; }
+  .peek-btn { height: 2.75rem; }
+  .poem { font-size: clamp(1.14rem, 2.1vw, 1.32rem); }
+}
+@media (min-width: 900px) {
+  .mobile-only { display: none !important; }
+  .desktop-only { display: inline-flex !important; }
+  .app { display: grid; grid-template-columns: 320px minmax(0, 1fr); max-width: none; width: 100%; }
+  .app.sidebar-closed, .app.editing { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: flex !important; height: 100dvh; border-right: 1px solid var(--hair); }
+  .app.sidebar-closed .sidebar, .app.editing .sidebar, .app.editing .main-pane { display: none !important; }
+  .main-pane, .edit-pane { height: 100dvh; }
+  .read-bar, .poem, .dock-inner, .edit-pane { max-width: 38rem; width: 100%; margin-left: auto; margin-right: auto; }
+  .read-bar { max-width: calc(38rem + 2.5rem); }
+  .dock-inner { max-width: 38rem; }
+  .reader { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .title-btn .title-chev { display: none; }
+  .bar-left .icon-btn { margin-left: -0.6rem; }
+}
+@media (hover: hover) {
+  .text-btn:hover, .icon-btn:hover, .delete-btn:hover, .seg button:hover, .stages button:hover, .filters button:hover, .poem-pitch summary:hover { color: var(--fg); }
+  .text-row:hover { background: #101010; }
+  .peek-btn:not(:disabled):hover, .full-btn:hover, .text-btn.primary:hover { background: var(--dim-hi); }
+  .w:hover .h { background-image: linear-gradient(var(--muted), var(--muted)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .peek-btn.active { transform: none; }
+}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <div id="sr" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
-  <section id="view-read" class="sheet">
-    <a href="#dock" class="skip">Zur Steuerung</a>
+
+  <aside id="view-list" class="sheet sidebar" aria-label="Textsammlung" hidden>
     <header class="bar">
-      <button type="button" class="title-btn" id="btn-open-list" aria-haspopup="dialog" aria-label="Texte wechseln">
-        <span id="active-title">Auswendig</span>
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-      </button>
+      <h1 class="sheet-title">Texte<span class="sheet-count" id="list-count"></span></h1>
+      <button type="button" class="text-btn mobile-only" id="btn-close-list">Schließen</button>
+    </header>
+    <p class="lead">Ein Gedicht, eine Pointe oder eine Rede frei im Kopf – ganz ohne&nbsp;Bildschirm.</p>
+    <div class="search-wrap">
+      <label for="in-search" class="sr">Texte filtern</label>
+      <input type="search" class="line-in" id="in-search" placeholder="Suchen nach Titel, Autor, Thema…" autocomplete="off">
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Kategorie filtern"></div>
+    <ul class="text-list" id="text-list"></ul>
+    <div class="sheet-foot"><button type="button" class="full-btn" id="btn-new">Neuer Text</button></div>
+  </aside>
+
+  <section id="view-read" class="sheet main-pane">
+    <a href="#dock" class="skip">Zur Steuerung</a>
+    <header class="bar read-bar">
+      <div class="bar-left">
+        <button type="button" class="icon-btn desktop-only" id="btn-sidebar" aria-label="Textliste ein- oder ausblenden" aria-expanded="true">
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg>
+        </button>
+        <button type="button" class="title-btn" id="btn-open-list" aria-haspopup="dialog" aria-label="Texte wechseln">
+          <span id="active-title">Auswendig</span>
+          <svg class="title-chev" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+      </div>
       <div class="seg" id="mode-seg" role="group" aria-label="Ansichtsmodus">
         <button type="button" id="mode-all" aria-pressed="true">Alles</button>
         <button type="button" id="mode-stanza" aria-pressed="false">Strophe</button>
@@ -133,39 +187,30 @@
       <article class="poem" id="poem"></article>
       <div class="empty" id="empty" hidden>
         <h1 class="sheet-title">Kein Text gespeichert</h1>
-        <p>Lege einen eigenen Text an oder lade die 30 Klassiker.</p>
+        <p>Lege einen eigenen Text an oder lade die 50 Klassiker.</p>
         <div class="empty-actions">
           <button type="button" class="text-btn primary" id="btn-empty-new">Neuer Text</button>
-          <button type="button" class="text-btn" id="btn-empty-restore">30 Beispieltexte laden</button>
+          <button type="button" class="text-btn" id="btn-empty-restore">50 Beispieltexte laden</button>
         </div>
       </div>
     </main>
     <footer class="dock" id="dock" tabindex="-1">
-      <div class="stanza-nav" id="stanza-nav" hidden>
-        <button type="button" id="btn-prev" aria-label="Vorherige Strophe">&#8249;</button>
-        <span class="stanza-count" id="stanza-count">1 / 1</span>
-        <button type="button" id="btn-next" aria-label="Nächste Strophe">&#8250;</button>
+      <div class="dock-inner">
+        <div class="stanza-nav" id="stanza-nav" hidden>
+          <button type="button" id="btn-prev" aria-label="Vorherige Strophe">&#8249;</button>
+          <span class="stanza-count" id="stanza-count">1 / 1</span>
+          <button type="button" id="btn-next" aria-label="Nächste Strophe">&#8250;</button>
+        </div>
+        <div class="stage-cap" id="stage-cap" aria-hidden="true"></div>
+        <div class="dock-row">
+          <div class="stages" id="stages" role="radiogroup" aria-label="Ausblend-Stufe"></div>
+          <button type="button" class="peek-btn" id="btn-peek" aria-pressed="false">Spicken</button>
+        </div>
       </div>
-      <div class="stage-cap" id="stage-cap" aria-hidden="true"></div>
-      <div class="stages" id="stages" role="radiogroup" aria-label="Ausblend-Stufe"></div>
-      <button type="button" class="peek-btn" id="btn-peek" aria-pressed="false">Spicken</button>
     </footer>
   </section>
 
-  <section id="view-list" class="sheet" hidden>
-    <header class="bar">
-      <h1 class="sheet-title">Texte<span class="sheet-count" id="list-count"></span></h1>
-      <button type="button" class="text-btn" id="btn-close-list">Schließen</button>
-    </header>
-    <div class="search-wrap">
-      <label for="in-search" class="sr">Texte filtern</label>
-      <input type="search" class="line-in" id="in-search" placeholder="Texte filtern…" autocomplete="off">
-    </div>
-    <ul class="text-list" id="text-list"></ul>
-    <div class="sheet-foot"><button type="button" class="full-btn" id="btn-new">Neuer Text</button></div>
-  </section>
-
-  <section id="view-edit" class="sheet" hidden>
+  <section id="view-edit" class="sheet edit-pane" hidden>
     <header class="bar">
       <button type="button" class="text-btn" id="btn-cancel-edit">Abbrechen</button>
       <h1 class="sr" id="edit-h1">Text bearbeiten</h1>
@@ -176,8 +221,10 @@
       <input type="text" class="line-in title-in" id="in-title" placeholder="Titel" autocomplete="off">
       <label for="in-meta" class="sr">Autor oder Hinweis (optional)</label>
       <input type="text" class="line-in meta-in" id="in-meta" placeholder="Autor · Hinweis (optional)" autocomplete="off">
-      <label for="in-bg" class="sr">Hintergrund (optional)</label>
-      <input type="text" class="line-in meta-in" id="in-bg" placeholder="Hintergrund zum Text (optional)" autocomplete="off">
+      <label for="in-hook" class="sr">Kurz-Hook für die Liste (optional)</label>
+      <input type="text" class="line-in meta-in" id="in-hook" placeholder="Kurz-Hook für die Liste (optional)" autocomplete="off">
+      <label for="in-bg" class="sr">Warum dieser Text zählt (optional)</label>
+      <input type="text" class="line-in meta-in" id="in-bg" placeholder="Warum dieser Text zählt (optional)" autocomplete="off">
       <label for="in-body" class="sr">Gedicht oder Rede</label>
       <textarea class="body-in" id="in-body" placeholder="Gedicht oder Rede eingeben&#10;&#10;Leerzeilen trennen Strophen."></textarea>
       <div class="edit-notice" id="edit-notice" hidden></div>
@@ -193,6 +240,7 @@
     </form>
   </section>
 </div>
+
 <div class="toast" id="toast" role="status" hidden>
   <span id="toast-msg"></span>
   <button type="button" id="toast-undo" hidden>Rückgängig</button>
@@ -201,35 +249,75 @@
 <script src="./texts.js"></script>
 <script>
 (() => {
-  const KEY = 'auswendig_v1', DRAFT_KEY = 'auswendig_draft_v1', REV_KEY = 'auswendig_rev_v1', SEED_VER = 32;
-  const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu, SENT_END_RE = /[.!?…]["”„“»«’')\]]*\s+$/;
-  const STAGE_NAMES = ['Volltext', 'Jedes 2. Wort · Anfangsbuchstabe', 'Alle Wörter · Anfangsbuchstabe', 'Erstes Wort pro Zeile / Satz', 'Alles verdeckt'];
+  const KEY = 'auswendig_v1';
+  const DRAFT_KEY = 'auswendig_draft_v1';
+  const REV_KEY = 'auswendig_rev_v1';
+  const SEED_VER = 50;
+  const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+  const SENT_END_RE = /[.!?…]["”„“»«’')\]]*\s+$/;
+  const STAGE_NAMES = [
+    'Volltext',
+    'Jedes 2. Wort · Anfangsbuchstabe',
+    'Alle Wörter · Anfangsbuchstabe',
+    'Erstes Wort pro Zeile / Satz',
+    'Alles verdeckt'
+  ];
+  const FILTERS = [
+    ['all', 'Alle'],
+    ['funny', 'Lustig'],
+    ['poem', 'Gedichte'],
+    ['speech', 'Reden'],
+    ['story', 'Geschichten'],
+    ['custom', 'Eigene']
+  ];
+  const GROUPS = [
+    ['Eigene Texte', (t) => !isPresetId(t.id)],
+    ['Lustig & Satire', (t) => isPresetId(t.id) && (t.cat === 'funny' || /humor|satire/i.test(t.meta || ''))],
+    ['Gedichte & Balladen', (t) => isPresetId(t.id) && t.cat !== 'funny' && (t.cat === 'poem' || /gedicht|ballade/i.test(t.meta || ''))],
+    ['Reden & Prosa', (t) => isPresetId(t.id) && t.cat !== 'funny' && t.cat !== 'poem']
+  ];
   const PRESETS = Array.isArray(window.PRESET_TEXTS) ? window.PRESET_TEXTS : [];
   const EDIT_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.5a1.5 1.5 0 0 1 2.2 2.2L5.5 12.7 2.5 13.5l.8-3 8-8z"/></svg>';
+  const mqDesk = window.matchMedia('(min-width: 900px)');
 
   const $ = (id) => document.getElementById(id);
-  const mk = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+  const mk = (tag, cls, txt) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt !== undefined) n.textContent = txt;
+    return n;
+  };
   const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+
   const el = {
-    sr: $('sr'), read: $('view-read'), list: $('view-list'), edit: $('view-edit'), openList: $('btn-open-list'),
-    title: $('active-title'), reader: $('reader'), poem: $('poem'), empty: $('empty'), dock: $('dock'),
-    modeSeg: $('mode-seg'), modeAll: $('mode-all'), modeStanza: $('mode-stanza'), stanzaNav: $('stanza-nav'),
-    prev: $('btn-prev'), next: $('btn-next'), count: $('stanza-count'), stageCap: $('stage-cap'), stages: $('stages'),
-    peek: $('btn-peek'), textList: $('text-list'), listCount: $('list-count'), search: $('in-search'),
-    editH1: $('edit-h1'), inTitle: $('in-title'), inMeta: $('in-meta'), inBg: $('in-bg'), inBody: $('in-body'),
+    app: $('app'), sr: $('sr'), read: $('view-read'), list: $('view-list'), edit: $('view-edit'),
+    sidebarBtn: $('btn-sidebar'), openList: $('btn-open-list'), title: $('active-title'),
+    reader: $('reader'), poem: $('poem'), empty: $('empty'), dock: $('dock'),
+    modeSeg: $('mode-seg'), modeAll: $('mode-all'), modeStanza: $('mode-stanza'),
+    stanzaNav: $('stanza-nav'), prev: $('btn-prev'), next: $('btn-next'), count: $('stanza-count'),
+    stageCap: $('stage-cap'), stages: $('stages'), peek: $('btn-peek'),
+    filters: $('filters'), textList: $('text-list'), listCount: $('list-count'), search: $('in-search'),
+    editH1: $('edit-h1'), inTitle: $('in-title'), inMeta: $('in-meta'), inHook: $('in-hook'), inBg: $('in-bg'), inBody: $('in-body'),
     editNotice: $('edit-notice'), discardBar: $('discard-bar'), del: $('btn-delete'), delBar: $('del-bar'),
     toast: $('toast'), toastMsg: $('toast-msg'), toastUndo: $('toast-undo')
   };
 
-  const clonePresets = () => PRESETS.map((t) => ({ id: t.id, title: t.title, meta: t.meta || '', bg: t.bg || '', lang: t.lang || '', body: t.body, stage: 0, stanza: 0 }));
   const isPresetId = (id) => id === 'sample-panther' || String(id).startsWith('p-');
+  const isDesk = () => mqDesk.matches;
+  const clonePresets = () => PRESETS.map((t) => ({
+    id: t.id, title: t.title, meta: t.meta || '', cat: t.cat || '',
+    hook: t.hook || '', bg: t.bg || '', lang: t.lang || '', body: t.body, stage: 0, stanza: 0
+  }));
   const announce = (msg) => { el.sr.textContent = ''; requestAnimationFrame(() => { el.sr.textContent = msg; }); };
   const splitStanzas = (body) => { const c = body.replace(/\r\n?/g, '\n').trim(); return c ? c.split(/\n[ \t]*\n+/) : []; };
   const maskKind = (st, wi, sent) => st === 0 ? 'show' : st === 1 ? (wi % 2 === 1 ? 'init' : 'show') : st === 2 ? 'init' : st === 3 ? (wi === 0 || sent ? 'show' : 'hide') : 'hide';
   const wordLabel = (w, m, open) => open ? `${w}, wieder verdecken` : (m === 'init' ? `Verdecktes Wort mit ${Array.from(w)[0]}, aufdecken` : 'Verdecktes Wort, aufdecken');
 
   function load() {
-    const fresh = () => { const texts = clonePresets(); return { texts, activeId: texts[0]?.id ?? null, mode: 'all', seeded: SEED_VER, hintSeen: false }; };
+    const fresh = () => {
+      const texts = clonePresets();
+      return { texts, activeId: texts[0]?.id ?? null, mode: 'all', seeded: SEED_VER, hintSeen: false };
+    };
     try {
       const raw = localStorage.getItem(KEY);
       if (raw === null) { const init = fresh(); localStorage.setItem(KEY, JSON.stringify(init)); return init; }
@@ -246,30 +334,67 @@
         const byId = new Map(texts.map((t) => [t.id, t]));
         for (const pr of PRESETS) {
           const ex = byId.get(pr.id);
-          if (!ex && seeded < 30) texts.push({ id: pr.id, title: pr.title, meta: pr.meta || '', bg: pr.bg || '', lang: pr.lang || '', body: pr.body, stage: 0, stanza: 0 });
-          else if (ex) {
-            if (!ex.meta && pr.meta) ex.meta = pr.meta;
-            if (!ex.bg && pr.bg) ex.bg = pr.bg;
-            if (pr.lang && !ex.lang) ex.lang = pr.lang;
-            if (seeded === 30 && ['p-handschuh', 'p-aufklaerung', 'p-werwolf', 'p-schlechter-redner'].includes(pr.id) && ex.title.startsWith(pr.title.slice(0, 14))) { ex.title = pr.title; ex.body = pr.body; }
+          if (!ex) {
+            texts.push({ id: pr.id, title: pr.title, meta: pr.meta || '', cat: pr.cat || '', hook: pr.hook || '', bg: pr.bg || '', lang: pr.lang || '', body: pr.body, stage: 0, stanza: 0 });
+          } else {
+            const unchangedTitle = ex.title.startsWith(pr.title.slice(0, 14));
+            if (unchangedTitle) {
+              ex.cat = pr.cat || ex.cat || '';
+              ex.hook = pr.hook || ex.hook || '';
+              ex.bg = pr.bg || ex.bg || '';
+              ex.lang = pr.lang || ex.lang || '';
+              if (!ex.meta || /· (Gedicht|Ballade|Humor|Satire|Rede|Monolog|Text|Parabel|Fabel|Geschichte)/.test(ex.meta)) ex.meta = pr.meta || ex.meta;
+            }
+            if (seeded === 30 && ['p-handschuh', 'p-aufklaerung', 'p-werwolf', 'p-schlechter-redner'].includes(pr.id) && unchangedTitle) {
+              ex.title = pr.title; ex.body = pr.body;
+            }
           }
         }
         seeded = SEED_VER;
       }
-      const next = { texts, seeded, hintSeen: Boolean(p.hintSeen), activeId: texts.some((t) => t.id === p.activeId) ? p.activeId : (texts[0]?.id ?? null), mode: p.mode === 'stanza' ? 'stanza' : 'all' };
+      const next = {
+        texts, seeded, hintSeen: Boolean(p.hintSeen),
+        activeId: texts.some((t) => t.id === p.activeId) ? p.activeId : (texts[0]?.id ?? null),
+        mode: p.mode === 'stanza' ? 'stanza' : 'all'
+      };
       if (seeded !== p.seeded) localStorage.setItem(KEY, JSON.stringify(next));
       return next;
     } catch { return fresh(); }
   }
 
-  let state = load(), view = 'read', editingId = null, editSnap = null, peeking = false, lastDel = null, toastTimer = 0;
+  let state = load();
+  let view = 'read';
+  let activeFilter = 'all';
+  let sidebarOpen = true;
+  let editingId = null;
+  let editSnap = null;
+  let peeking = false;
+  let lastDel = null;
+  let toastTimer = 0;
+
   const activeText = () => state.texts.find((t) => t.id === state.activeId) || null;
   const curStage = () => activeText()?.stage ?? 0;
   const revKey = () => `${state.activeId || ''}:${curStage()}`;
-  const revealed = (() => { try { const d = JSON.parse(sessionStorage.getItem(REV_KEY) || 'null'); return d && d.k === revKey() ? new Set(d.v) : new Set(); } catch { return new Set(); } })();
+  const revealed = (() => {
+    try { const d = JSON.parse(sessionStorage.getItem(REV_KEY) || 'null'); return d && d.k === revKey() ? new Set(d.v) : new Set(); }
+    catch { return new Set(); }
+  })();
   const saveRevealed = () => { try { sessionStorage.setItem(REV_KEY, JSON.stringify({ k: revKey(), v: [...revealed] })); } catch {} };
   const clearRevealed = () => { revealed.clear(); saveRevealed(); };
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { showToast('Speichern fehlgeschlagen – Speicher voll oder blockiert.'); return false; } };
+  const persist = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+    catch { showToast('Speichern fehlgeschlagen – Speicher voll oder blockiert.'); return false; }
+  };
+
+  function matchesFilter(t, f) {
+    if (f === 'all') return true;
+    if (f === 'custom') return !isPresetId(t.id);
+    if (f === 'funny') return t.cat === 'funny' || /humor|satire/i.test(t.meta || '');
+    if (f === 'poem') return t.cat === 'poem' || /gedicht|ballade/i.test(t.meta || '');
+    if (f === 'speech') return t.cat === 'speech' || /rede|monolog/i.test(t.meta || '');
+    if (f === 'story') return t.cat === 'story' || /geschichte|parabel|fabel/i.test(t.meta || '');
+    return true;
+  }
 
   function renderLine(text, sIdx, lIdx, stage, firstRef) {
     const div = mk('div', 'line');
@@ -279,21 +404,29 @@
       const sep = text.slice(cursor, m.index);
       if (sep) div.append(sep);
       const word = m[0], chars = Array.from(word), mode = maskKind(stage, wIdx, SENT_END_RE.test(sep));
-      if (mode === 'show' || (mode === 'init' && chars.length <= 1)) { div.append(word); }
-      else {
+      if (mode === 'show' || (mode === 'init' && chars.length <= 1)) {
+        div.append(word);
+      } else {
         const key = `${sIdx}:${lIdx}:${wIdx}`, open = revealed.has(key);
         const span = mk('span', open ? 'w open' : 'w');
         Object.assign(span.dataset, { k: key, w: word, m: mode });
-        span.setAttribute('role', 'button'); span.tabIndex = firstRef.v ? -1 : 0; firstRef.v = true;
-        span.setAttribute('aria-pressed', String(open)); span.setAttribute('aria-label', wordLabel(word, mode, open));
+        span.setAttribute('role', 'button');
+        span.tabIndex = firstRef.v ? -1 : 0;
+        firstRef.v = true;
+        span.setAttribute('aria-pressed', String(open));
+        span.setAttribute('aria-label', wordLabel(word, mode, open));
         if (mode === 'init') {
           const i = mk('span', '', chars[0]); i.setAttribute('aria-hidden', 'true');
           const h = mk('span', 'h', chars.slice(1).join('')); h.setAttribute('aria-hidden', 'true');
           span.append(i, h);
-        } else { const h = mk('span', 'h', word); h.setAttribute('aria-hidden', 'true'); span.append(h); }
+        } else {
+          const h = mk('span', 'h', word); h.setAttribute('aria-hidden', 'true');
+          span.append(h);
+        }
         div.append(span);
       }
-      cursor = m.index + word.length; wIdx++;
+      cursor = m.index + word.length;
+      wIdx++;
     }
     if (cursor < text.length) div.append(text.slice(cursor));
     return div;
@@ -305,27 +438,47 @@
     el.title.textContent = item ? item.title : 'Texte';
     el.openList.title = item ? item.title : 'Texte';
     el.openList.setAttribute('aria-label', item ? `${item.title} – Texte wechseln` : 'Texte verwalten');
-    el.poem.hidden = el.dock.hidden = !item; el.empty.hidden = Boolean(item);
+    el.poem.hidden = el.dock.hidden = !item;
+    el.empty.hidden = Boolean(item);
     if (!item) { el.modeSeg.hidden = true; el.reader.classList.remove('stanza-view'); return; }
 
     const stanzas = splitStanzas(item.body), multi = stanzas.length > 1;
     if (item.stanza >= stanzas.length) item.stanza = Math.max(0, stanzas.length - 1);
     const isStanza = multi && state.mode === 'stanza';
-    el.modeSeg.hidden = !multi; el.stanzaNav.hidden = !isStanza;
-    el.modeAll.setAttribute('aria-pressed', String(!isStanza)); el.modeStanza.setAttribute('aria-pressed', String(isStanza));
+    el.modeSeg.hidden = !multi;
+    el.stanzaNav.hidden = !isStanza;
+    el.modeAll.setAttribute('aria-pressed', String(!isStanza));
+    el.modeStanza.setAttribute('aria-pressed', String(isStanza));
     el.reader.classList.toggle('stanza-view', isStanza);
-    if (isStanza) { el.count.textContent = `${item.stanza + 1} / ${stanzas.length}`; el.prev.disabled = item.stanza <= 0; el.next.disabled = item.stanza >= stanzas.length - 1; }
+    if (isStanza) {
+      el.count.textContent = `${item.stanza + 1} / ${stanzas.length}`;
+      el.prev.disabled = item.stanza <= 0;
+      el.next.disabled = item.stanza >= stanzas.length - 1;
+    }
 
-    for (const b of el.stages.children) { const a = Number(b.dataset.s) === stage; b.setAttribute('aria-checked', String(a)); b.tabIndex = a ? 0 : -1; }
+    for (const b of el.stages.children) {
+      const a = Number(b.dataset.s) === stage;
+      b.setAttribute('aria-checked', String(a));
+      b.tabIndex = a ? 0 : -1;
+    }
     el.stageCap.textContent = `${STAGE_NAMES[stage]}${stage > 0 && !state.hintSeen ? ' · Lücke tippen zum Aufdecken' : ''}`;
-    el.peek.disabled = stage === 0; el.peek.textContent = stage === 0 ? 'Spicken' : 'Spicken · halten';
-    el.poem.lang = item.lang || 'de'; el.poem.classList.toggle('masked', stage > 0);
+    el.peek.disabled = stage === 0;
+    el.peek.textContent = stage === 0 ? 'Spicken' : 'Spicken · halten';
+    el.poem.lang = item.lang || 'de';
+    el.poem.classList.toggle('masked', stage > 0);
 
     const frag = document.createDocumentFragment(), firstRef = { v: false };
     if (!isStanza || item.stanza === 0) {
-      const hd = mk('header', 'poem-head'); hd.lang = 'de'; hd.append(mk('h1', '', item.title));
-      if (item.meta) hd.append(mk('p', '', item.meta));
-      if (item.bg) hd.append(mk('p', 'poem-bg', item.bg));
+      const hd = mk('header', 'poem-head');
+      hd.lang = 'de';
+      hd.append(mk('h1', '', item.title));
+      if (item.meta) hd.append(mk('p', 'poem-meta', item.meta));
+      if (item.bg) {
+        const det = mk('details', 'poem-pitch');
+        det.open = stage === 0;
+        det.append(mk('summary', '', 'Warum dieser Text zählt'), mk('p', 'poem-bg', item.bg));
+        hd.append(det);
+      }
       frag.append(hd);
     }
     for (const sIdx of (isStanza ? [item.stanza] : stanzas.map((_, i) => i))) {
@@ -336,169 +489,405 @@
     el.poem.replaceChildren(frag);
   }
 
-  function groupOf(item) {
-    if (!isPresetId(item.id)) return 'Eigene Texte';
-    const m = (item.meta || '').toLowerCase();
-    return (m.includes('humor') || m.includes('satire')) ? 'Humor & Satire' : (m.includes('gedicht') || m.includes('ballade')) ? 'Gedichte & Balladen' : 'Reden & Prosa';
+  function renderFilters() {
+    const hasCustom = state.texts.some((t) => !isPresetId(t.id));
+    if (activeFilter === 'custom' && !hasCustom) activeFilter = 'all';
+    const frag = document.createDocumentFragment();
+    for (const [id, label] of FILTERS) {
+      if (id === 'custom' && !hasCustom) continue;
+      const b = mk('button', '', label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(activeFilter === id));
+      b.addEventListener('click', () => { activeFilter = id; el.textList.scrollTop = 0; renderFilters(); renderList(false); });
+      frag.append(b);
+    }
+    el.filters.replaceChildren(frag);
   }
 
-  function renderList() {
+  function renderList(autoScroll = true) {
+    renderFilters();
     const q = el.search.value.trim().toLowerCase();
-    const list = q ? state.texts.filter((t) => `${t.title} ${t.meta || ''}`.toLowerCase().includes(q)) : state.texts;
-    el.listCount.textContent = state.texts.length ? String(state.texts.length) : '';
+    const list = state.texts.filter((t) => {
+      if (!matchesFilter(t, activeFilter)) return false;
+      if (!q) return true;
+      return `${t.title} ${t.meta || ''} ${t.hook || ''} ${t.bg || ''}`.toLowerCase().includes(q);
+    });
+    el.listCount.textContent = state.texts.length ? String(list.length === state.texts.length ? state.texts.length : `${list.length}/${state.texts.length}`) : '';
     const frag = document.createDocumentFragment();
     if (!list.length) {
-      const li = mk('li', 'empty'); li.append(mk('p', '', q ? 'Keine Treffer.' : 'Noch keine Texte.'));
-      if (!q && PRESETS.length) { const rb = mk('button', 'text-btn primary', '30 Beispieltexte laden'); rb.type = 'button'; rb.addEventListener('click', restorePresets); li.append(rb); }
-      frag.append(li); el.textList.replaceChildren(frag); return;
+      const li = mk('li', 'empty');
+      li.append(mk('p', '', q || activeFilter !== 'all' ? 'Keine Treffer.' : 'Noch keine Texte.'));
+      if (!q && activeFilter === 'all' && PRESETS.length) {
+        const rb = mk('button', 'text-btn primary', '50 Beispieltexte laden');
+        rb.type = 'button';
+        rb.addEventListener('click', restorePresets);
+        li.append(rb);
+      }
+      frag.append(li);
+      el.textList.replaceChildren(frag);
+      return;
     }
+
     let currentEl = null;
-    for (const grp of ['Eigene Texte', 'Gedichte & Balladen', 'Humor & Satire', 'Reden & Prosa']) {
-      const items = list.filter((t) => groupOf(t) === grp);
-      if (!items.length) continue;
-      frag.append(mk('li', 'group-hd', grp));
+    const renderItems = (items) => {
       for (const item of items) {
         const li = mk('li', 'text-row'), cur = item.id === state.activeId;
-        const pick = mk('button', cur ? 'text-pick current' : 'text-pick'); pick.type = 'button';
+        const pick = mk('button', cur ? 'text-pick current' : 'text-pick');
+        pick.type = 'button';
         if (cur) pick.setAttribute('aria-current', 'true');
         pick.append(mk('span', 'text-name', item.title));
         if (item.meta) pick.append(mk('span', 'text-meta', item.meta));
-        pick.addEventListener('click', () => { state.activeId = item.id; clearRevealed(); persist(); showView('read'); });
-        const edit = mk('button', 'icon-btn'); edit.type = 'button'; edit.setAttribute('aria-label', `${item.title} bearbeiten`); edit.innerHTML = EDIT_SVG;
+        if (item.hook) pick.append(mk('span', 'text-hook', item.hook));
+        pick.addEventListener('click', () => {
+          state.activeId = item.id;
+          clearRevealed();
+          persist();
+          if (isDesk()) {
+            renderRead();
+            renderList(false);
+            el.reader.scrollTop = 0;
+          } else {
+            showView('read');
+          }
+        });
+        const edit = mk('button', 'icon-btn');
+        edit.type = 'button';
+        edit.setAttribute('aria-label', `${item.title} bearbeiten`);
+        edit.innerHTML = EDIT_SVG;
         edit.addEventListener('click', () => openEditor(item));
-        li.append(pick, edit); if (cur) currentEl = li; frag.append(li);
+        li.append(pick, edit);
+        if (cur) currentEl = li;
+        frag.append(li);
+      }
+    };
+
+    if (activeFilter !== 'all') {
+      renderItems(list);
+    } else {
+      for (const [label, fn] of GROUPS) {
+        const items = list.filter(fn);
+        if (!items.length) continue;
+        frag.append(mk('li', 'group-hd', label));
+        renderItems(items);
       }
     }
     el.textList.replaceChildren(frag);
-    if (currentEl && !q) currentEl.scrollIntoView({ block: 'nearest' });
+    if (autoScroll && currentEl && !q) currentEl.scrollIntoView({ block: 'nearest' });
+  }
+
+  function syncLayout() {
+    const desk = isDesk();
+    el.app.classList.toggle('editing', view === 'edit');
+    el.app.classList.toggle('sidebar-closed', desk && !sidebarOpen && view !== 'edit');
+    el.sidebarBtn.setAttribute('aria-expanded', String(sidebarOpen));
+    if (desk) {
+      if (view === 'list') view = 'read';
+      el.read.hidden = view === 'edit';
+      el.edit.hidden = view !== 'edit';
+      el.list.hidden = view === 'edit';
+      if (view === 'read') { renderRead(); renderList(false); }
+    } else {
+      el.read.hidden = view !== 'read';
+      el.list.hidden = view !== 'list';
+      el.edit.hidden = view !== 'edit';
+      if (view === 'read') renderRead();
+      if (view === 'list') renderList(true);
+    }
+  }
+
+  function showView(next) {
+    setPeek(false);
+    if (isDesk() && next === 'list') {
+      sidebarOpen = true;
+      view = 'read';
+      syncLayout();
+      el.search.focus();
+      return;
+    }
+    view = next;
+    syncLayout();
+  }
+
+  function toggleSidebar() {
+    if (!isDesk()) { showView('list'); return; }
+    sidebarOpen = !sidebarOpen;
+    syncLayout();
   }
 
   function showToast(msg, withUndo = false) {
-    clearTimeout(toastTimer); el.toastMsg.textContent = msg; el.toastUndo.hidden = !withUndo; el.toast.hidden = false; announce(msg);
+    clearTimeout(toastTimer);
+    el.toastMsg.textContent = msg;
+    el.toastUndo.hidden = !withUndo;
+    el.toast.hidden = false;
+    announce(msg);
     toastTimer = setTimeout(() => { el.toast.hidden = true; lastDel = null; }, 5000);
   }
-  function restorePresets() { state.texts = clonePresets(); state.activeId = state.texts[0]?.id ?? null; state.seeded = SEED_VER; clearRevealed(); persist(); showView('read'); announce('30 Beispieltexte geladen'); }
-  function openEditor(item) {
-    editingId = item ? item.id : null; el.editH1.textContent = item ? 'Text bearbeiten' : 'Neuer Text';
-    let t = item ? item.title : '', m = item ? (item.meta || '') : '', g = item ? (item.bg || '') : '', b = item ? item.body : '';
-    editSnap = { t, m, g, b };
-    try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && d.id === editingId && (d.t !== t || d.m !== m || (d.g || '') !== g || d.b !== b)) ({ t, m, g = '', b } = d); } catch {}
-    el.inTitle.value = t; el.inMeta.value = m; el.inBg.value = g; el.inBody.value = b;
-    el.editNotice.hidden = el.discardBar.hidden = el.delBar.hidden = true; el.del.hidden = !item;
-    showView('edit'); if (!item) el.inTitle.focus();
+
+  function restorePresets() {
+    state.texts = clonePresets();
+    state.activeId = state.texts[0]?.id ?? null;
+    state.seeded = SEED_VER;
+    activeFilter = 'all';
+    clearRevealed();
+    persist();
+    showView('read');
+    announce('50 Beispieltexte geladen');
   }
-  const isDirty = () => editSnap && (el.inTitle.value !== editSnap.t || el.inMeta.value !== editSnap.m || el.inBg.value !== editSnap.g || el.inBody.value !== editSnap.b);
-  const saveDraft = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: editingId, t: el.inTitle.value, m: el.inMeta.value, g: el.inBg.value, b: el.inBody.value })); } catch {} };
+
+  function openEditor(item) {
+    editingId = item ? item.id : null;
+    el.editH1.textContent = item ? 'Text bearbeiten' : 'Neuer Text';
+    let t = item ? item.title : '', m = item ? (item.meta || '') : '';
+    let h = item ? (item.hook || '') : '', g = item ? (item.bg || '') : '', b = item ? item.body : '';
+    editSnap = { t, m, h, g, b };
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (d && d.id === editingId && (d.t !== t || d.m !== m || (d.h || '') !== h || (d.g || '') !== g || d.b !== b)) {
+        ({ t, m, h = '', g = '', b } = d);
+      }
+    } catch {}
+    el.inTitle.value = t; el.inMeta.value = m; el.inHook.value = h; el.inBg.value = g; el.inBody.value = b;
+    el.editNotice.hidden = el.discardBar.hidden = el.delBar.hidden = true;
+    el.del.hidden = !item;
+    showView('edit');
+    if (!item) el.inTitle.focus();
+  }
+
+  const isDirty = () => editSnap && (
+    el.inTitle.value !== editSnap.t || el.inMeta.value !== editSnap.m ||
+    el.inHook.value !== editSnap.h || el.inBg.value !== editSnap.g || el.inBody.value !== editSnap.b
+  );
+  const saveDraft = () => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        id: editingId, t: el.inTitle.value, m: el.inMeta.value, h: el.inHook.value, g: el.inBg.value, b: el.inBody.value
+      }));
+    } catch {}
+  };
   const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
-  const tryCancelEdit = () => { if (isDirty()) { el.delBar.hidden = true; el.del.hidden = !editingId; el.discardBar.hidden = false; $('btn-discard-no').focus(); return; } clearDraft(); showView(state.texts.length ? 'list' : 'read'); };
-  function showView(next) { view = next; setPeek(false); el.read.hidden = next !== 'read'; el.list.hidden = next !== 'list'; el.edit.hidden = next !== 'edit'; if (next === 'read') renderRead(); if (next === 'list') { el.search.value = ''; renderList(); } }
+  const tryCancelEdit = () => {
+    if (isDirty()) {
+      el.delBar.hidden = true;
+      el.del.hidden = !editingId;
+      el.discardBar.hidden = false;
+      $('btn-discard-no').focus();
+      return;
+    }
+    clearDraft();
+    showView(state.texts.length && !isDesk() ? 'list' : 'read');
+  };
 
   function toggleWord(target) {
-    const w = target.closest('.w'); if (!w) return;
+    const w = target.closest('.w');
+    if (!w) return;
     const key = w.dataset.k, open = !revealed.has(key);
-    open ? revealed.add(key) : revealed.delete(key); saveRevealed();
-    w.classList.toggle('open', open); w.setAttribute('aria-pressed', String(open)); w.setAttribute('aria-label', wordLabel(w.dataset.w, w.dataset.m, open));
+    open ? revealed.add(key) : revealed.delete(key);
+    saveRevealed();
+    w.classList.toggle('open', open);
+    w.setAttribute('aria-pressed', String(open));
+    w.setAttribute('aria-label', wordLabel(w.dataset.w, w.dataset.m, open));
     if (!state.hintSeen) { state.hintSeen = true; persist(); el.stageCap.textContent = STAGE_NAMES[curStage()]; }
     for (const other of el.poem.querySelectorAll('.w[tabindex="0"]')) other.tabIndex = -1;
     w.tabIndex = 0;
   }
-  function setPeek(on) {
-    const next = Boolean(on) && curStage() > 0 && view === 'read';
+
+  function setPeek(flag) {
+    const next = Boolean(flag) && curStage() > 0 && view === 'read';
     if (peeking === next) return;
-    peeking = next; el.reader.classList.toggle('peeking', next); el.peek.classList.toggle('active', next); el.peek.setAttribute('aria-pressed', String(next));
+    peeking = next;
+    el.reader.classList.toggle('peeking', next);
+    el.peek.classList.toggle('active', next);
+    el.peek.setAttribute('aria-pressed', String(next));
   }
+
   function setStage(s) {
-    const item = activeText(); if (!item || s < 0 || s > 4) return;
-    if (item.stage === s) { if (revealed.size) { clearRevealed(); renderRead(); announce('Wörter wieder verdeckt'); } return; }
-    item.stage = s; clearRevealed(); persist(); renderRead(); announce(`Stufe ${s}: ${STAGE_NAMES[s]}`);
+    const item = activeText();
+    if (!item || s < 0 || s > 4) return;
+    if (item.stage === s) {
+      if (revealed.size) { clearRevealed(); renderRead(); announce('Wörter wieder verdeckt'); }
+      return;
+    }
+    item.stage = s;
+    clearRevealed();
+    persist();
+    renderRead();
+    announce(`Stufe ${s}: ${STAGE_NAMES[s]}`);
   }
-  function setMode(mode) { if (state.mode === mode) return; state.mode = mode; persist(); renderRead(); el.reader.scrollTop = 0; announce(mode === 'stanza' ? 'Strophen-Modus' : 'Vollansicht'); }
+
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    persist();
+    renderRead();
+    el.reader.scrollTop = 0;
+    announce(mode === 'stanza' ? 'Strophen-Modus' : 'Vollansicht');
+  }
+
   function stepStanza(delta) {
-    const item = activeText(); if (!item) return;
+    const item = activeText();
+    if (!item) return;
     const len = splitStanzas(item.body).length, next = item.stanza + delta;
     if (next < 0 || next >= len) return;
-    item.stanza = next; persist(); renderRead(); el.reader.scrollTop = 0; announce(`Strophe ${next + 1} von ${len}`);
+    item.stanza = next;
+    persist();
+    renderRead();
+    el.reader.scrollTop = 0;
+    announce(`Strophe ${next + 1} von ${len}`);
   }
+
   function autoTitle(body) {
     const first = (body.split('\n').find((l) => l.trim()) || 'Ohne Titel').trim();
     if (first.length <= 36) return first;
     return (first.slice(0, 36).replace(/\s+\S*$/, '').trim() || first.slice(0, 35)) + '…';
   }
+
   function saveEdit() {
     const body = el.inBody.value.replace(/\r\n?/g, '\n').trim();
-    if (!body) { el.editNotice.textContent = 'Bitte zuerst einen Text eingeben.'; el.editNotice.hidden = false; el.inBody.focus(); return; }
-    const title = el.inTitle.value.trim() || autoTitle(body), meta = el.inMeta.value.trim(), bg = el.inBg.value.trim();
-    if (editingId) { const t = state.texts.find((x) => x.id === editingId); if (t) Object.assign(t, { title, meta, bg, body }); state.activeId = editingId; }
-    else { const id = 't-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); state.texts.unshift({ id, title, meta, bg, lang: '', body, stage: 0, stanza: 0 }); state.activeId = id; }
-    clearDraft(); clearRevealed(); persist(); showView('read'); announce('Gespeichert');
+    if (!body) {
+      el.editNotice.textContent = 'Bitte zuerst einen Text eingeben.';
+      el.editNotice.hidden = false;
+      el.inBody.focus();
+      return;
+    }
+    const title = el.inTitle.value.trim() || autoTitle(body);
+    const meta = el.inMeta.value.trim();
+    const hook = el.inHook.value.trim();
+    const bg = el.inBg.value.trim();
+    if (editingId) {
+      const t = state.texts.find((x) => x.id === editingId);
+      if (t) Object.assign(t, { title, meta, hook, bg, body });
+      state.activeId = editingId;
+    } else {
+      const id = 't-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      state.texts.unshift({ id, title, meta, cat: '', hook, bg, lang: '', body, stage: 0, stanza: 0 });
+      state.activeId = id;
+    }
+    clearDraft();
+    clearRevealed();
+    persist();
+    showView('read');
+    announce('Gespeichert');
   }
 
   for (let s = 0; s <= 4; s++) {
-    const b = mk('button', '', String(s)); b.type = 'button'; b.dataset.s = String(s);
-    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', `Stufe ${s}: ${STAGE_NAMES[s]}`);
-    b.addEventListener('click', () => setStage(s)); el.stages.append(b);
+    const b = mk('button', '', String(s));
+    b.type = 'button';
+    b.dataset.s = String(s);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', `Stufe ${s}: ${STAGE_NAMES[s]}`);
+    b.addEventListener('click', () => setStage(s));
+    el.stages.append(b);
   }
   el.stages.addEventListener('keydown', (e) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return; e.preventDefault(); e.stopPropagation();
-    const next = Math.max(0, Math.min(4, curStage() + d)); setStage(next); el.stages.children[next]?.focus();
+    if (!d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next = Math.max(0, Math.min(4, curStage() + d));
+    setStage(next);
+    el.stages.children[next]?.focus();
   });
+
   el.poem.addEventListener('click', (e) => toggleWord(e.target));
   el.poem.addEventListener('keydown', (e) => {
-    const w = e.target.closest('.w'); if (!w) return;
+    const w = e.target.closest('.w');
+    if (!w) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleWord(w); return; }
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return; e.preventDefault(); e.stopPropagation();
+    if (!d) return;
+    e.preventDefault();
+    e.stopPropagation();
     const all = [...el.poem.querySelectorAll('.w')], nxt = all[all.indexOf(w) + d];
     if (nxt) { w.tabIndex = -1; nxt.tabIndex = 0; nxt.focus(); }
   });
+
   let sx = 0, sy = 0;
   el.reader.addEventListener('touchstart', (e) => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
-  el.reader.addEventListener('touchend', (e) => { if (state.mode === 'stanza' && e.changedTouches.length) { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.6) stepStanza(dx < 0 ? 1 : -1); } }, { passive: true });
+  el.reader.addEventListener('touchend', (e) => {
+    if (state.mode === 'stanza' && e.changedTouches.length) {
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.6) stepStanza(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
 
-  on('mode-all', 'click', () => setMode('all')); on('mode-stanza', 'click', () => setMode('stanza'));
-  on('btn-prev', 'click', () => stepStanza(-1)); on('btn-next', 'click', () => stepStanza(1));
-  el.peek.addEventListener('pointerdown', (e) => { if (el.peek.disabled) return; e.preventDefault(); try { el.peek.setPointerCapture(e.pointerId); } catch {} setPeek(true); });
+  on('mode-all', 'click', () => setMode('all'));
+  on('mode-stanza', 'click', () => setMode('stanza'));
+  on('btn-prev', 'click', () => stepStanza(-1));
+  on('btn-next', 'click', () => stepStanza(1));
+  el.peek.addEventListener('pointerdown', (e) => {
+    if (el.peek.disabled) return;
+    e.preventDefault();
+    try { el.peek.setPointerCapture(e.pointerId); } catch {}
+    setPeek(true);
+  });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => el.peek.addEventListener(ev, () => setPeek(false)));
   el.peek.addEventListener('contextmenu', (e) => e.preventDefault());
   el.peek.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); setPeek(!peeking); } });
   window.addEventListener('blur', () => setPeek(false));
 
-  on('btn-open-list', 'click', () => showView('list')); on('btn-close-list', 'click', () => showView('read'));
-  on('btn-new', 'click', () => openEditor(null)); on('btn-empty-new', 'click', () => openEditor(null)); on('btn-empty-restore', 'click', restorePresets);
-  on('btn-cancel-edit', 'click', tryCancelEdit); on('btn-save', 'click', saveEdit);
-  on('btn-discard-yes', 'click', () => { clearDraft(); showView(state.texts.length ? 'list' : 'read'); });
+  on('btn-sidebar', 'click', toggleSidebar);
+  on('btn-open-list', 'click', () => isDesk() ? toggleSidebar() : showView('list'));
+  on('btn-close-list', 'click', () => showView('read'));
+  on('btn-new', 'click', () => openEditor(null));
+  on('btn-empty-new', 'click', () => openEditor(null));
+  on('btn-empty-restore', 'click', restorePresets);
+  on('btn-cancel-edit', 'click', tryCancelEdit);
+  on('btn-save', 'click', saveEdit);
+  on('btn-discard-yes', 'click', () => { clearDraft(); showView(state.texts.length && !isDesk() ? 'list' : 'read'); });
   on('btn-discard-no', 'click', () => { el.discardBar.hidden = true; el.inBody.focus(); });
-  el.search.addEventListener('input', renderList);
-  [el.inTitle, el.inMeta, el.inBg, el.inBody].forEach((f) => f.addEventListener('input', () => { el.editNotice.hidden = el.discardBar.hidden = true; saveDraft(); }));
+  el.search.addEventListener('input', () => { el.textList.scrollTop = 0; renderList(false); });
+  [el.inTitle, el.inMeta, el.inHook, el.inBg, el.inBody].forEach((f) =>
+    f.addEventListener('input', () => { el.editNotice.hidden = el.discardBar.hidden = true; saveDraft(); })
+  );
   el.inTitle.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.inBody.focus(); } });
   on('btn-delete', 'click', () => { el.discardBar.hidden = true; el.del.hidden = true; el.delBar.hidden = false; $('btn-del-no').focus(); });
   on('btn-del-no', 'click', () => { el.delBar.hidden = true; el.del.hidden = false; el.del.focus(); });
   on('btn-del-yes', 'click', () => {
-    const idx = state.texts.findIndex((t) => t.id === editingId); if (idx < 0) return;
-    const [removed] = state.texts.splice(idx, 1); lastDel = { item: removed, idx, prevActiveId: state.activeId };
+    const idx = state.texts.findIndex((t) => t.id === editingId);
+    if (idx < 0) return;
+    const [removed] = state.texts.splice(idx, 1);
+    lastDel = { item: removed, idx, prevActiveId: state.activeId };
     if (state.activeId === editingId) state.activeId = state.texts[0]?.id ?? null;
-    clearDraft(); clearRevealed(); persist(); showView(state.texts.length ? 'list' : 'read'); showToast(`„${removed.title}“ gelöscht`, true);
+    clearDraft();
+    clearRevealed();
+    persist();
+    showView(state.texts.length && !isDesk() ? 'list' : 'read');
+    showToast(`„${removed.title}“ gelöscht`, true);
   });
   on('toast-undo', 'click', () => {
     if (!lastDel) return;
-    state.texts.splice(Math.min(lastDel.idx, state.texts.length), 0, lastDel.item); state.activeId = lastDel.prevActiveId; lastDel = null;
-    el.toast.hidden = true; clearTimeout(toastTimer); persist(); showView('read'); announce('Wiederhergestellt');
+    state.texts.splice(Math.min(lastDel.idx, state.texts.length), 0, lastDel.item);
+    state.activeId = lastDel.prevActiveId;
+    lastDel = null;
+    el.toast.hidden = true;
+    clearTimeout(toastTimer);
+    persist();
+    showView('read');
+    announce('Wiederhergestellt');
   });
 
   document.addEventListener('keydown', (e) => {
     const inField = e.target.matches('input, textarea');
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && view === 'edit') { e.preventDefault(); saveEdit(); return; }
-    if (e.key === 'Escape') { if (peeking) setPeek(false); else if (view === 'edit') tryCancelEdit(); else if (view === 'list') showView('read'); return; }
+    if (e.key === 'Escape') {
+      if (peeking) setPeek(false);
+      else if (view === 'edit') tryCancelEdit();
+      else if (view === 'list' && !isDesk()) showView('read');
+      return;
+    }
     if (view !== 'read' || inField || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key >= '0' && e.key <= '4') { setStage(Number(e.key)); return; }
     if (e.key.toLowerCase() === 's' && !el.modeSeg.hidden) { setMode(state.mode === 'stanza' ? 'all' : 'stanza'); return; }
-    if (e.key === ' ' && !e.target.closest('button, .w') && !e.repeat) { e.preventDefault(); setPeek(true); return; }
-    if (state.mode === 'stanza' && !e.target.closest('#stages, .w')) { if (e.key === 'ArrowLeft') stepStanza(-1); if (e.key === 'ArrowRight') stepStanza(1); }
+    if (e.key === ' ' && !e.target.closest('button, summary, .w') && !e.repeat) { e.preventDefault(); setPeek(true); return; }
+    if (state.mode === 'stanza' && !e.target.closest('#stages, .w')) {
+      if (e.key === 'ArrowLeft') stepStanza(-1);
+      if (e.key === 'ArrowRight') stepStanza(1);
+    }
   });
-  document.addEventListener('keyup', (e) => { if (e.key === ' ' && !e.target.closest('button, .w')) setPeek(false); });
+  document.addEventListener('keyup', (e) => { if (e.key === ' ' && !e.target.closest('button, summary, .w')) setPeek(false); });
+  mqDesk.addEventListener('change', syncLayout);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  renderRead();
+  syncLayout();
 })();
 </script>
 </body>
