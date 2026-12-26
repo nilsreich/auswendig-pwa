@@ -41,9 +41,10 @@
   .poem { font-family: var(--serif); font-size: clamp(1.06rem, 4.15vw, 1.32rem); line-height: 1.95; letter-spacing: 0.004em; width: 100%; }
   .poem.masked { word-spacing: 0.12em; }
   .reader.stanza-view .poem { margin: auto 0; }
-  .poem-head { margin-bottom: 1.65rem; font-family: var(--sans); }
+  .poem-head { margin-bottom: 1.75rem; font-family: var(--sans); }
   .poem-head h1 { margin: 0; font-family: var(--serif); font-size: 1.15rem; font-weight: 400; color: var(--fg); line-height: 1.4; }
   .poem-head p { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--muted); }
+  .poem-head .poem-bg { margin-top: 0.65rem; font-size: 0.84rem; line-height: 1.55; color: var(--muted); }
   .stanza + .stanza { margin-top: 2.15rem; }
   .line { min-height: 1.95em; white-space: pre-wrap; word-break: break-word; }
   .stanza:has(.line + .line) .line { padding-left: 0.9em; text-indent: -0.9em; }
@@ -175,6 +176,8 @@
       <input type="text" class="line-in title-in" id="in-title" placeholder="Titel" autocomplete="off">
       <label for="in-meta" class="sr">Autor oder Hinweis (optional)</label>
       <input type="text" class="line-in meta-in" id="in-meta" placeholder="Autor · Hinweis (optional)" autocomplete="off">
+      <label for="in-bg" class="sr">Hintergrund (optional)</label>
+      <input type="text" class="line-in meta-in" id="in-bg" placeholder="Hintergrund zum Text (optional)" autocomplete="off">
       <label for="in-body" class="sr">Gedicht oder Rede</label>
       <textarea class="body-in" id="in-body" placeholder="Gedicht oder Rede eingeben&#10;&#10;Leerzeilen trennen Strophen."></textarea>
       <div class="edit-notice" id="edit-notice" hidden></div>
@@ -198,7 +201,7 @@
 <script src="./texts.js"></script>
 <script>
 (() => {
-  const KEY = 'auswendig_v1', DRAFT_KEY = 'auswendig_draft_v1', REV_KEY = 'auswendig_rev_v1', SEED_VER = 31;
+  const KEY = 'auswendig_v1', DRAFT_KEY = 'auswendig_draft_v1', REV_KEY = 'auswendig_rev_v1', SEED_VER = 32;
   const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu, SENT_END_RE = /[.!?…]["”„“»«’')\]]*\s+$/;
   const STAGE_NAMES = ['Volltext', 'Jedes 2. Wort · Anfangsbuchstabe', 'Alle Wörter · Anfangsbuchstabe', 'Erstes Wort pro Zeile / Satz', 'Alles verdeckt'];
   const PRESETS = Array.isArray(window.PRESET_TEXTS) ? window.PRESET_TEXTS : [];
@@ -213,12 +216,12 @@
     modeSeg: $('mode-seg'), modeAll: $('mode-all'), modeStanza: $('mode-stanza'), stanzaNav: $('stanza-nav'),
     prev: $('btn-prev'), next: $('btn-next'), count: $('stanza-count'), stageCap: $('stage-cap'), stages: $('stages'),
     peek: $('btn-peek'), textList: $('text-list'), listCount: $('list-count'), search: $('in-search'),
-    editH1: $('edit-h1'), inTitle: $('in-title'), inMeta: $('in-meta'), inBody: $('in-body'),
+    editH1: $('edit-h1'), inTitle: $('in-title'), inMeta: $('in-meta'), inBg: $('in-bg'), inBody: $('in-body'),
     editNotice: $('edit-notice'), discardBar: $('discard-bar'), del: $('btn-delete'), delBar: $('del-bar'),
     toast: $('toast'), toastMsg: $('toast-msg'), toastUndo: $('toast-undo')
   };
 
-  const clonePresets = () => PRESETS.map((t) => ({ id: t.id, title: t.title, meta: t.meta || '', lang: t.lang || '', body: t.body, stage: 0, stanza: 0 }));
+  const clonePresets = () => PRESETS.map((t) => ({ id: t.id, title: t.title, meta: t.meta || '', bg: t.bg || '', lang: t.lang || '', body: t.body, stage: 0, stanza: 0 }));
   const isPresetId = (id) => id === 'sample-panther' || String(id).startsWith('p-');
   const announce = (msg) => { el.sr.textContent = ''; requestAnimationFrame(() => { el.sr.textContent = msg; }); };
   const splitStanzas = (body) => { const c = body.replace(/\r\n?/g, '\n').trim(); return c ? c.split(/\n[ \t]*\n+/) : []; };
@@ -243,9 +246,10 @@
         const byId = new Map(texts.map((t) => [t.id, t]));
         for (const pr of PRESETS) {
           const ex = byId.get(pr.id);
-          if (!ex && seeded < 30) texts.push({ id: pr.id, title: pr.title, meta: pr.meta || '', lang: pr.lang || '', body: pr.body, stage: 0, stanza: 0 });
+          if (!ex && seeded < 30) texts.push({ id: pr.id, title: pr.title, meta: pr.meta || '', bg: pr.bg || '', lang: pr.lang || '', body: pr.body, stage: 0, stanza: 0 });
           else if (ex) {
             if (!ex.meta && pr.meta) ex.meta = pr.meta;
+            if (!ex.bg && pr.bg) ex.bg = pr.bg;
             if (pr.lang && !ex.lang) ex.lang = pr.lang;
             if (seeded === 30 && ['p-handschuh', 'p-aufklaerung', 'p-werwolf', 'p-schlechter-redner'].includes(pr.id) && ex.title.startsWith(pr.title.slice(0, 14))) { ex.title = pr.title; ex.body = pr.body; }
           }
@@ -319,8 +323,9 @@
 
     const frag = document.createDocumentFragment(), firstRef = { v: false };
     if (!isStanza || item.stanza === 0) {
-      const hd = mk('header', 'poem-head'); hd.append(mk('h1', '', item.title));
+      const hd = mk('header', 'poem-head'); hd.lang = 'de'; hd.append(mk('h1', '', item.title));
       if (item.meta) hd.append(mk('p', '', item.meta));
+      if (item.bg) hd.append(mk('p', 'poem-bg', item.bg));
       frag.append(hd);
     }
     for (const sIdx of (isStanza ? [item.stanza] : stanzas.map((_, i) => i))) {
@@ -375,15 +380,15 @@
   function restorePresets() { state.texts = clonePresets(); state.activeId = state.texts[0]?.id ?? null; state.seeded = SEED_VER; clearRevealed(); persist(); showView('read'); announce('30 Beispieltexte geladen'); }
   function openEditor(item) {
     editingId = item ? item.id : null; el.editH1.textContent = item ? 'Text bearbeiten' : 'Neuer Text';
-    let t = item ? item.title : '', m = item ? (item.meta || '') : '', b = item ? item.body : '';
-    editSnap = { t, m, b };
-    try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && d.id === editingId && (d.t !== t || d.m !== m || d.b !== b)) ({ t, m, b } = d); } catch {}
-    el.inTitle.value = t; el.inMeta.value = m; el.inBody.value = b;
+    let t = item ? item.title : '', m = item ? (item.meta || '') : '', g = item ? (item.bg || '') : '', b = item ? item.body : '';
+    editSnap = { t, m, g, b };
+    try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && d.id === editingId && (d.t !== t || d.m !== m || (d.g || '') !== g || d.b !== b)) ({ t, m, g = '', b } = d); } catch {}
+    el.inTitle.value = t; el.inMeta.value = m; el.inBg.value = g; el.inBody.value = b;
     el.editNotice.hidden = el.discardBar.hidden = el.delBar.hidden = true; el.del.hidden = !item;
     showView('edit'); if (!item) el.inTitle.focus();
   }
-  const isDirty = () => editSnap && (el.inTitle.value !== editSnap.t || el.inMeta.value !== editSnap.m || el.inBody.value !== editSnap.b);
-  const saveDraft = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: editingId, t: el.inTitle.value, m: el.inMeta.value, b: el.inBody.value })); } catch {} };
+  const isDirty = () => editSnap && (el.inTitle.value !== editSnap.t || el.inMeta.value !== editSnap.m || el.inBg.value !== editSnap.g || el.inBody.value !== editSnap.b);
+  const saveDraft = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: editingId, t: el.inTitle.value, m: el.inMeta.value, g: el.inBg.value, b: el.inBody.value })); } catch {} };
   const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
   const tryCancelEdit = () => { if (isDirty()) { el.delBar.hidden = true; el.del.hidden = !editingId; el.discardBar.hidden = false; $('btn-discard-no').focus(); return; } clearDraft(); showView(state.texts.length ? 'list' : 'read'); };
   function showView(next) { view = next; setPeek(false); el.read.hidden = next !== 'read'; el.list.hidden = next !== 'list'; el.edit.hidden = next !== 'edit'; if (next === 'read') renderRead(); if (next === 'list') { el.search.value = ''; renderList(); } }
@@ -422,9 +427,9 @@
   function saveEdit() {
     const body = el.inBody.value.replace(/\r\n?/g, '\n').trim();
     if (!body) { el.editNotice.textContent = 'Bitte zuerst einen Text eingeben.'; el.editNotice.hidden = false; el.inBody.focus(); return; }
-    const title = el.inTitle.value.trim() || autoTitle(body), meta = el.inMeta.value.trim();
-    if (editingId) { const t = state.texts.find((x) => x.id === editingId); if (t) Object.assign(t, { title, meta, body }); state.activeId = editingId; }
-    else { const id = 't-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); state.texts.unshift({ id, title, meta, lang: '', body, stage: 0, stanza: 0 }); state.activeId = id; }
+    const title = el.inTitle.value.trim() || autoTitle(body), meta = el.inMeta.value.trim(), bg = el.inBg.value.trim();
+    if (editingId) { const t = state.texts.find((x) => x.id === editingId); if (t) Object.assign(t, { title, meta, bg, body }); state.activeId = editingId; }
+    else { const id = 't-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); state.texts.unshift({ id, title, meta, bg, lang: '', body, stage: 0, stanza: 0 }); state.activeId = id; }
     clearDraft(); clearRevealed(); persist(); showView('read'); announce('Gespeichert');
   }
 
@@ -465,7 +470,7 @@
   on('btn-discard-yes', 'click', () => { clearDraft(); showView(state.texts.length ? 'list' : 'read'); });
   on('btn-discard-no', 'click', () => { el.discardBar.hidden = true; el.inBody.focus(); });
   el.search.addEventListener('input', renderList);
-  [el.inTitle, el.inMeta, el.inBody].forEach((f) => f.addEventListener('input', () => { el.editNotice.hidden = el.discardBar.hidden = true; saveDraft(); }));
+  [el.inTitle, el.inMeta, el.inBg, el.inBody].forEach((f) => f.addEventListener('input', () => { el.editNotice.hidden = el.discardBar.hidden = true; saveDraft(); }));
   el.inTitle.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.inBody.focus(); } });
   on('btn-delete', 'click', () => { el.discardBar.hidden = true; el.del.hidden = true; el.delBar.hidden = false; $('btn-del-no').focus(); });
   on('btn-del-no', 'click', () => { el.delBar.hidden = true; el.del.hidden = false; el.del.focus(); });

@@ -1,4 +1,4 @@
-const CACHE = 'auswendig-v3';
+const CACHE = 'auswendig-v4';
 const ASSETS = ['./', './index.html', './texts.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
