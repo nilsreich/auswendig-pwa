@@ -1,5 +1,21 @@
-const CACHE = 'auswendig-v5';
-const ASSETS = ['./', './index.html', './texts.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'auswendig-v6';
+const ASSETS = [
+  './',
+  './index.html',
+  './texts.js',
+  './manifest.json',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './fonts/space-grotesk-latin.woff2',
+  './fonts/space-grotesk-latin-ext.woff2',
+  './fonts/ibm-plex-mono-400-latin.woff2',
+  './fonts/ibm-plex-mono-400-latin-ext.woff2',
+  './fonts/ibm-plex-mono-500-latin.woff2',
+  './fonts/ibm-plex-mono-500-latin-ext.woff2',
+  './fonts/ibm-plex-mono-700-latin.woff2',
+  './fonts/ibm-plex-mono-700-latin-ext.woff2'
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
