@@ -74,10 +74,8 @@
   }
   .reader.stanza-view .poem { margin: auto; }
   .stanza + .stanza { margin-top: 2.15rem; }
-  .line {
-    min-height: 1.95em; white-space: pre-wrap; word-break: break-word;
-    padding-left: 1.2em; text-indent: -1.2em;
-  }
+  .line { min-height: 1.95em; white-space: pre-wrap; word-break: break-word; }
+  .stanza:has(.line + .line) .line { padding-left: 0.9em; text-indent: -0.9em; }
 
   .w {
     display: inline; cursor: pointer; padding: 0.24em 0.06em; margin: -0.24em -0.06em;
@@ -140,19 +138,22 @@
   .peek-btn.active { background: var(--dim-hi); transform: scale(0.992); }
 
   .sheet-title { font-size: 0.95rem; font-weight: 500; }
+  .sheet-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 0.4rem; }
   .text-btn { min-height: 2.5rem; padding: 0.45rem 0.8rem; border-radius: 8px; font-size: 0.9rem; color: var(--muted); }
   .text-btn.primary { background: var(--dim); color: var(--fg); }
   .text-btn:disabled { opacity: 0.35; cursor: default; }
   .bar > .text-btn:first-child { padding-left: 0; }
   .bar > .text-btn:last-child:not(.primary), .text-row .text-btn { padding-right: 0; }
 
-  .text-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0.25rem 1.25rem 1.5rem; }
+  .text-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0.25rem 1.25rem 1.5rem; scrollbar-color: var(--dim) var(--bg); scrollbar-width: thin; }
   .text-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid var(--hair); }
   .text-pick {
-    flex: 1; min-width: 0; padding: 1rem 0; text-align: left; font-size: 1rem;
-    color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex: 1; min-width: 0; padding: 0.85rem 0; text-align: left;
+    display: flex; flex-direction: column; gap: 0.18rem;
   }
-  .text-pick.current { color: var(--fg); font-weight: 500; }
+  .text-name { font-size: 0.98rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .text-pick.current .text-name { color: var(--fg); font-weight: 500; }
+  .text-meta { font-size: 0.78rem; color: var(--muted); opacity: 0.82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sheet-foot { padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom)); flex-shrink: 0; }
 
   .editor {
@@ -206,7 +207,7 @@
 
   <section id="view-list" class="sheet" hidden>
     <header class="bar">
-      <span class="sheet-title">Texte</span>
+      <span class="sheet-title">Texte<span class="sheet-count" id="list-count"></span></span>
       <button type="button" class="text-btn" id="btn-close-list">Schließen</button>
     </header>
     <ul class="text-list" id="text-list"></ul>
@@ -226,19 +227,14 @@
   </section>
 </div>
 
+<script src="./texts.js"></script>
 <script>
 (() => {
   const KEY = 'auswendig_v1';
+  const SEED_VER = 30;
   const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
   const STAGE_LABELS = ['Stufe 0: Volltext', 'Stufe 1: Jedes 2. Wort Anfangsbuchstabe', 'Stufe 2: Alle Wörter Anfangsbuchstabe', 'Stufe 3: Nur erstes Wort pro Zeile', 'Stufe 4: Alle Wörter ausgeblendet'];
-  const SAMPLE = {
-    id: 'sample-panther', title: 'Der Panther',
-    body: [
-      'Sein Blick ist vom Vorübergehn der Stäbe\nso müd geworden, dass er nichts mehr hält.\nIhm ist, als ob es tausend Stäbe gäbe\nund hinter tausend Stäben keine Welt.',
-      'Der weiche Gang geschmeidig starker Schritte,\nder sich im allerkleinsten Kreise dreht,\nist wie ein Tanz von Kraft um eine Mitte,\nin der betäubt ein großer Wille steht.',
-      'Nur manchmal schiebt der Vorhang der Pupille\nsich lautlos auf –. Dann geht ein Bild hinein,\ngeht durch der Glieder angespannte Stille –\nund hört im Herzen auf zu sein.'
-    ].join('\n\n')
-  };
+  const PRESETS = Array.isArray(window.PRESET_TEXTS) ? window.PRESET_TEXTS : [];
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -246,28 +242,45 @@
     reader: $('reader'), poem: $('poem'), empty: $('empty'), dock: $('dock'), modeSeg: $('mode-seg'),
     modeAll: $('mode-all'), modeStanza: $('mode-stanza'), stanzaNav: $('stanza-nav'),
     prev: $('btn-prev'), next: $('btn-next'), count: $('stanza-count'), stages: $('stages'),
-    peek: $('btn-peek'), textList: $('text-list'), closeList: $('btn-close-list'),
+    peek: $('btn-peek'), textList: $('text-list'), listCount: $('list-count'), closeList: $('btn-close-list'),
     inTitle: $('in-title'), inBody: $('in-body'), save: $('btn-save'), del: $('btn-delete')
   };
 
   let state = load(), view = 'read', editingId = null, confirmDelete = false;
   const revealed = new Set();
 
+  function clonePresets() { return PRESETS.map((t) => ({ id: t.id, title: t.title, meta: t.meta, body: t.body })); }
+
   function load() {
-    const fallback = { texts: [SAMPLE], activeId: SAMPLE.id, mode: 'all', stage: 0, stanza: 0 };
+    const initial = () => {
+      const texts = clonePresets();
+      return { texts, activeId: texts[0]?.id ?? null, mode: 'all', stage: 0, stanza: 0, seeded: SEED_VER };
+    };
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw === null) { localStorage.setItem(KEY, JSON.stringify(fallback)); return fallback; }
+      if (raw === null) { const init = initial(); localStorage.setItem(KEY, JSON.stringify(init)); return init; }
       const p = JSON.parse(raw);
       const texts = Array.isArray(p.texts) ? p.texts.filter((t) => t && typeof t.body === 'string') : [];
-      return {
-        texts,
+      let seeded = p.seeded || 0;
+      if (seeded < SEED_VER && PRESETS.length) {
+        const byId = new Map(texts.map((t) => [t.id, t]));
+        for (const preset of PRESETS) {
+          const existing = byId.get(preset.id);
+          if (existing) { if (!existing.meta && preset.meta) existing.meta = preset.meta; }
+          else texts.push({ id: preset.id, title: preset.title, meta: preset.meta, body: preset.body });
+        }
+        seeded = SEED_VER;
+      }
+      const next = {
+        texts, seeded,
         activeId: texts.some((t) => t.id === p.activeId) ? p.activeId : (texts[0]?.id ?? null),
         mode: p.mode === 'stanza' ? 'stanza' : 'all',
         stage: Number.isInteger(p.stage) && p.stage >= 0 && p.stage <= 4 ? p.stage : 0,
         stanza: Number.isInteger(p.stanza) && p.stanza >= 0 ? p.stanza : 0
       };
-    } catch { return fallback; }
+      if (seeded !== p.seeded) localStorage.setItem(KEY, JSON.stringify(next));
+      return next;
+    } catch { return initial(); }
   }
 
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -349,6 +362,7 @@
 
   function renderList() {
     el.closeList.hidden = state.texts.length === 0;
+    el.listCount.textContent = state.texts.length ? String(state.texts.length) : '';
     const frag = document.createDocumentFragment();
     if (!state.texts.length) {
       const li = document.createElement('li');
@@ -356,13 +370,23 @@
       li.textContent = 'Noch keine Texte.';
       frag.append(li);
     }
+    let currentEl = null;
     for (const item of state.texts) {
       const li = document.createElement('li');
       li.className = 'text-row';
       const pick = document.createElement('button');
       pick.type = 'button';
       pick.className = item.id === state.activeId ? 'text-pick current' : 'text-pick';
-      pick.textContent = item.title;
+      const name = document.createElement('span');
+      name.className = 'text-name';
+      name.textContent = item.title;
+      pick.append(name);
+      if (item.meta) {
+        const meta = document.createElement('span');
+        meta.className = 'text-meta';
+        meta.textContent = item.meta;
+        pick.append(meta);
+      }
       pick.addEventListener('click', () => {
         state.activeId = item.id; state.stanza = 0; revealed.clear(); persist(); showView('read');
       });
@@ -370,9 +394,11 @@
       edit.type = 'button'; edit.className = 'text-btn'; edit.textContent = 'Bearbeiten';
       edit.addEventListener('click', () => openEditor(item));
       li.append(pick, edit);
+      if (item.id === state.activeId) currentEl = li;
       frag.append(li);
     }
     el.textList.replaceChildren(frag);
+    if (currentEl) currentEl.scrollIntoView({ block: 'nearest' });
   }
 
   function openEditor(item) {
