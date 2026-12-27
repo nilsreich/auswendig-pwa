@@ -1324,7 +1324,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   const KEY = 'auswendig.v1';
   const DRAFT_KEY = 'auswendig.draft';
   const REV_KEY = 'auswendig.revealed';
-  const SEED_VER = 100;
+  const SEED_VER = 110;
 
   const LEGACY_PRESET_IDS = new Set([
     'sample-panther','p-erlkoenig','p-zauberlehrling','p-osterspaziergang','p-nachtlied',
@@ -1338,11 +1338,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   ]);
 
   const DECKS = [
-    { id: 'witz', num: '01', title: 'BÖSER WITZ', desc: 'Satire, Giftpfeile und trockene Pointen' },
-    { id: 'stoa', num: '02', title: 'GÄNSEHAUT & STOA', desc: 'Rückgrat, Trotz und Ruhe im Lärm' },
-    { id: 'rhetorik', num: '03', title: 'RHETORIK-WAFFEN', desc: 'Reden und Tricks, die Räume kippen' },
-    { id: 'anekdoten', num: '04', title: 'SCHWARZE ANEKDOTEN', desc: 'Spuk, Fabeln und eiskalte Wendungen' }
+    { id: 'toasts', num: '01', title: 'BÖSE TOASTS & RANTS', desc: 'Trinksprüche ohne Kitsch & bissige Abrechnungen' },
+    { id: 'pointen', num: '02', title: 'SCHWARZE POINTEN', desc: 'Eiskalte Witze, Fabeln & Twists unter 60 Sek.' },
+    { id: 'skandale', num: '03', title: 'IRRE WAHRE SKANDALE', desc: 'Absurde Geschichte & Hochstapler als Bar-Story' },
+    { id: 'klartext', num: '04', title: 'KOPFFICK & KLARTEXT', desc: 'Paradoxien, Gedankenexperimente & harte Kurzreden' }
   ];
+  const VALID_DECKS = new Set([...DECKS.map((d) => d.id), 'custom']);
   const CUSTOM_DECK = { id: 'custom', num: '05', title: 'EIGENE TEXTE', desc: 'Deine persönlichen Bühnenstücke' };
 
   const STAGES = [
@@ -1364,7 +1365,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
     if (text != null) el.textContent = text;
     return el;
   };
-  const fmtMins = (m) => `${String(m).replace('.', ',')} MIN`;
+  const fmtMins = (m) => (m < 1 ? '30 SEK' : `${String(m).replace('.', ',')} MIN`);
   const pad2 = (n) => String(n).padStart(2, '0');
 
   const EDIT_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -1420,7 +1421,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
       return {
         texts: fresh,
         activeId: fresh[0]?.id ?? null,
-        lastDeck: 'witz',
+        lastDeck: 'toasts',
         seeded: SEED_VER,
         hintSeen: false
       };
@@ -1430,7 +1431,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
     if (ver < SEED_VER) {
       needsPersist = true;
       const keptCustom = texts
-        .filter((t) => t && t.id && (t.custom === true || (!LEGACY_PRESET_IDS.has(t.id) && !PRESET_IDS.has(t.id))))
+        .filter((t) => t && t.id && (t.custom === true || (t.custom !== false && !LEGACY_PRESET_IDS.has(t.id) && !PRESET_IDS.has(t.id))))
         .map(normalizeCustom);
       const fresh = clonePresets();
       texts = [...fresh, ...keptCustom];
@@ -1461,7 +1462,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
     return {
       texts,
       activeId: activeOk ? raw.activeId : (texts[0]?.id ?? null),
-      lastDeck: raw.lastDeck || 'witz',
+      lastDeck: VALID_DECKS.has(raw.lastDeck) ? raw.lastDeck : 'toasts',
       seeded: SEED_VER,
       hintSeen: Boolean(raw.hintSeen)
     };
@@ -1470,7 +1471,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   let state = loadState();
   let view = 'home';
   let prevView = 'home';
-  let activeDeck = state.lastDeck || 'witz';
+  let activeDeck = state.lastDeck || 'toasts';
   let deckIndex = 0;
   let peeking = false;
   let editingId = null;
@@ -1757,7 +1758,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   function openStage(item) {
     if (!item) return;
     state.activeId = item.id;
-    activeDeck = item.custom ? 'custom' : (item.deck || 'witz');
+    activeDeck = item.custom ? 'custom' : (item.deck || 'toasts');
     state.lastDeck = activeDeck;
     clearRevealed();
     persist();
@@ -2304,7 +2305,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   function restorePresets() {
     state.texts = clonePresets();
     state.activeId = state.texts[0]?.id ?? null;
-    state.lastDeck = 'witz';
+    state.lastDeck = 'toasts';
     state.seeded = SEED_VER;
     clearRevealed();
     persist();
