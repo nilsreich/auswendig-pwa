@@ -1,4 +1,4 @@
-const CACHE = 'auswendig-v7';
+const CACHE = 'auswendig-v8';
 const ASSETS = [
   './',
   './index.html',
