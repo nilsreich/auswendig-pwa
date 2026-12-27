@@ -1324,7 +1324,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   const KEY = 'auswendig.v1';
   const DRAFT_KEY = 'auswendig.draft';
   const REV_KEY = 'auswendig.revealed';
-  const SEED_VER = 120;
+  const SEED_VER = 130;
 
   const LEGACY_PRESET_IDS = new Set([
     'sample-panther','p-erlkoenig','p-zauberlehrling','p-osterspaziergang','p-nachtlied',
@@ -1338,10 +1338,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   ]);
 
   const DECKS = [
-    { id: 'kabarett', num: '01', title: 'BÖSES KABARETT', desc: 'Wedekind, Mühsam, Ringelnatz & Tucholsky' },
-    { id: 'gift', num: '02', title: 'GIFT & SPOTT', desc: 'Kurze Spottverse von Busch, Heine & Ringelnatz' },
-    { id: 'absurd', num: '03', title: 'ABSURDES & GROTESKES', desc: 'Morgenstern & Ringelnatz in Reinform' },
-    { id: 'satire', num: '04', title: 'BÖSE PROSA & APHORISMEN', desc: 'Tucholsky, Kraus, Lichtenberg, Kafka & Kleist' }
+    { id: 'anekdoten', num: '01', title: 'BAR-ANEKDOTEN', desc: 'Knappe, böse Pointen von Roda Roda (1922)' },
+    { id: 'buehne', num: '02', title: 'MONOLOGE & SKETCHE', desc: 'Tucholsky, Wedekind, Mühsam & Ringelnatz' },
+    { id: 'kaffeehaus', num: '03', title: 'WIENER GIFT & RANTS', desc: 'Altenberg, Karl Kraus & Roda Roda' },
+    { id: 'satire', num: '04', title: 'SCHWARZE PROSA', desc: 'Tucholsky, Kafka & Lichtenberg' }
   ];
   const VALID_DECKS = new Set([...DECKS.map((d) => d.id), 'custom']);
   const CUSTOM_DECK = { id: 'custom', num: '05', title: 'EIGENE TEXTE', desc: 'Deine persönlichen Bühnenstücke' };
@@ -1421,7 +1421,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
       return {
         texts: fresh,
         activeId: fresh[0]?.id ?? null,
-        lastDeck: 'kabarett',
+        lastDeck: 'anekdoten',
         seeded: SEED_VER,
         hintSeen: false
       };
@@ -1462,7 +1462,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
     return {
       texts,
       activeId: activeOk ? raw.activeId : (texts[0]?.id ?? null),
-      lastDeck: VALID_DECKS.has(raw.lastDeck) ? raw.lastDeck : 'kabarett',
+      lastDeck: VALID_DECKS.has(raw.lastDeck) ? raw.lastDeck : 'anekdoten',
       seeded: SEED_VER,
       hintSeen: Boolean(raw.hintSeen)
     };
@@ -1471,7 +1471,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   let state = loadState();
   let view = 'home';
   let prevView = 'home';
-  let activeDeck = state.lastDeck || 'kabarett';
+  let activeDeck = state.lastDeck || 'anekdoten';
   let deckIndex = 0;
   let peeking = false;
   let editingId = null;
@@ -1758,7 +1758,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   function openStage(item) {
     if (!item) return;
     state.activeId = item.id;
-    activeDeck = item.custom ? 'custom' : (item.deck || 'kabarett');
+    activeDeck = item.custom ? 'custom' : (item.deck || 'anekdoten');
     state.lastDeck = activeDeck;
     clearRevealed();
     persist();
@@ -2305,7 +2305,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .w:focus-visi
   function restorePresets() {
     state.texts = clonePresets();
     state.activeId = state.texts[0]?.id ?? null;
-    state.lastDeck = 'kabarett';
+    state.lastDeck = 'anekdoten';
     state.seeded = SEED_VER;
     clearRevealed();
     persist();
